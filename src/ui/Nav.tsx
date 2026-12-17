@@ -1,17 +1,20 @@
 import { href, type Route } from './route';
-import { useSession, useStore } from './context';
+import type { InboxEntry } from '../store/types';
+import { useSession, useStore, useWatch } from './context';
 import { Avatar } from './parts/Avatar';
 
-type Link = { route: Route; label: string };
+type Link = { route: Route; label: string; count?: number };
 
 export function Nav({ current }: { current: Route['name'] }) {
   const store = useStore();
   const { me, access, team } = useSession();
+  const inbox = useWatch<InboxEntry[]>((cb) => store.watchInbox(cb), [store], []);
   const groups: Array<{ title: string; links: Link[] }> = [
     { title: 'Me', links: [
       { route: { name: 'summary' }, label: 'My summary' },
       { route: { name: 'today' }, label: 'My day' },
       { route: { name: 'week' }, label: 'My week' },
+      { route: { name: 'inbox' }, label: 'Inbox', count: inbox.length },
       { route: { name: 'profile' }, label: 'My profile' },
     ] },
   ];
@@ -37,8 +40,9 @@ export function Nav({ current }: { current: Route['name'] }) {
           <div class="nav-group" key={g.title} role="group" aria-label={g.title}>
             <div class="nav-title" aria-hidden="true">{g.title}</div>
             {g.links.map((l) => (
-              <a key={l.label} class="nav-link" href={href(l.route)} aria-current={current === l.route.name || (current === 'person' && l.route.name === 'team') ? 'page' : undefined}>
+              <a key={l.label} class="nav-link" href={href(l.route)} aria-label={l.count ? `${l.label}, ${l.count} new` : undefined} aria-current={current === l.route.name || (current === 'person' && l.route.name === 'team') ? 'page' : undefined}>
                 {l.label}
+                {l.count ? <span class="nav-count" aria-hidden="true">{l.count}</span> : null}
               </a>
             ))}
           </div>

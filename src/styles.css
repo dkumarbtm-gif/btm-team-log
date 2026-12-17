@@ -376,3 +376,14 @@ button, input, select { font: inherit; color: inherit; }
 .comment-body { margin: 2px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-form { display: flex; gap: 8px; align-items: flex-end; }
 .comment-form textarea { flex: 1; min-width: 0; resize: vertical; }
+
+/* Inbox */
+.nav-count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--neon); color: #0e140f; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; text-shadow: none; }
+.nav-link[aria-current='page'] .nav-count { background: #0e140f; color: var(--neon); }
+.inbox { list-style: none; margin: 0; padding: 0; }
+.inbox-entry { display: grid; gap: 4px; padding: 14px 16px; border-bottom: 1px solid var(--line-soft); }
+.inbox-entry:last-child { border-bottom: 0; }
+.inbox-what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.inbox-line { font-weight: 600; overflow-wrap: anywhere; }
+.inbox-quote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--neon-deep); background: var(--line-soft); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-entry .link-btn { justify-self: start; }

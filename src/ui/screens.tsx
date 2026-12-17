@@ -4,6 +4,7 @@ import { People } from './admin/People';
 import { Projects } from './admin/Projects';
 import { MyDay } from './my/MyDay';
 import { MyWeek } from './my/MyWeek';
+import { Inbox } from './my/Inbox';
 import { Profile } from './profile/Profile';
 import { useSession } from './context';
 import { Overdue } from './team/Overdue';
@@ -17,6 +18,7 @@ export function screenFor(route: Route): JSX.Element {
     case 'summary': return <MySummary />;
     case 'today': return <MyDay />;
     case 'week': return <MyWeek />;
+    case 'inbox': return <Inbox />;
     case 'profile': return <Profile />;
     case 'team': return <TeamToday />;
     case 'team-week': return <TeamWeek />;

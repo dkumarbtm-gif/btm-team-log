@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type Route =
-  | { name: 'summary' | 'today' | 'week' | 'profile' | 'team' | 'team-week' | 'overdue' | 'people' | 'projects' }
+  | { name: 'summary' | 'today' | 'week' | 'inbox' | 'profile' | 'team' | 'team-week' | 'overdue' | 'people' | 'projects' }
   | { name: 'person'; email: string };
 
-const SIMPLE = ['summary', 'today', 'week', 'profile', 'team', 'team-week', 'overdue', 'people', 'projects'] as const;
+const SIMPLE = ['summary', 'today', 'week', 'inbox', 'profile', 'team', 'team-week', 'overdue', 'people', 'projects'] as const;
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');
