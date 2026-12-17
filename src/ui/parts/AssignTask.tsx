@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { DETAILS_MAX } from '../../store/checks';
 import type { Person, Project } from '../../store/types';
 import { useStore, useToday } from '../context';
 import { ProjectSelect } from './ProjectSelect';
@@ -11,6 +12,7 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
   const [text, setText] = useState('');
   const [project, setProject] = useState('');
   const [target, setTarget] = useState('');
+  const [details, setDetails] = useState('');
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
   const [busy, setBusy] = useState(false);
@@ -21,9 +23,10 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
     setSent('');
     setBusy(true);
     try {
-      await store.assignTask({ to: person.email, text, project: project || null, target: target || null });
+      await store.assignTask({ to: person.email, text, project: project || null, target: target || null, details: details || null });
       setText('');
       setTarget('');
+      setDetails('');
       setSent(`Assigned to ${first}. It’s in their day now, marked as from you.`);
     } catch (err) {
       setError((err as Error).message);
@@ -43,6 +46,8 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
         <input class="field" type="date" aria-label="Due date" min={today} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
         <button class="btn btn-primary" type="submit" disabled={busy}>Assign task</button>
+        <textarea class="field add-details" aria-label="Details" rows={2} maxLength={DETAILS_MAX} placeholder="Details (optional)"
+          value={details} onInput={(e) => setDetails((e.target as HTMLTextAreaElement).value)} />
       </form>
       {error ? <p class="form-error" role="alert">{error}</p>
         : <p class="add-hint">{sent || `It goes into ${first}’s day as Planned. ${first} can update its status; you can change or withdraw it until it’s done.`}</p>}

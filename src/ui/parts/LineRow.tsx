@@ -4,7 +4,9 @@ import { daysBetween, formatDay } from '../../lib/dates';
 import { canChangeStatus, canDelete, canEditFully, daysOpen, isOpen, isOverdue, type Status } from '../../lib/items';
 import type { Item, Project } from '../../store/types';
 import { plural, projectLabel, useSession, useStore } from '../context';
+import { DETAILS_MAX } from '../../store/checks';
 import { Comments } from './Comments';
+import { ProjectPicker, projectIdFor, projectNameOf } from './ProjectPicker';
 import { ProjectSelect } from './ProjectSelect';
 import { StatusChip } from './StatusChip';
 import { StatusSelect } from './StatusSelect';
@@ -23,6 +25,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
   const { access, team } = useSession();
   const [editing, setEditing] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
   const run = async (fn: () => Promise<void>) => {
     setError('');
@@ -55,12 +58,16 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
           {open && item.target && (overdue
             ? <span class="line-late">Was due {formatDay(item.target)} ({plural(daysBetween(item.target, today), 'day')} late)</span>
             : <span>Due {formatDay(item.target)}</span>)}
+          {item.details && (
+            <button class="link-btn" aria-expanded={reading} onClick={() => setReading(!reading)}>Details</button>
+          )}
           {talk && (
             <button class="link-btn" aria-expanded={talking} onClick={() => setTalking(!talking)}>
               {item.commentCount ? plural(item.commentCount, 'comment') : 'Comment'}
             </button>
           )}
         </div>
+        {reading && item.details && <p class="line-details">{item.details}</p>}
         {error && <p class="form-error" role="alert">{error}</p>}
       </div>
       <div class="line-side">
@@ -98,6 +105,9 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
   const [text, setText] = useState(item.text);
   const [status, setStatus] = useState<Status>(item.status);
   const [project, setProject] = useState(item.project ?? '');
+  // Your own line: the project by name (type a new one to add it to your projects).
+  const [projectName, setProjectName] = useState(projectNameOf(projects, item.project));
+  const [details, setDetails] = useState(item.details ?? '');
   const [target, setTarget] = useState(item.target ?? '');
   const [error, setError] = useState('');
 
@@ -106,9 +116,9 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
     setError('');
     try {
       await store.updateItem(item.id,
-        mode === 'manage' ? { text, project: project || null, target: target || null }
+        mode === 'manage' ? { text, project: project || null, target: target || null, details }
           : mode === 'status' ? { status }
-            : words ? { text, status, project: project || null, target: target || null }
+            : words ? { text, status, project: await projectIdFor(store, projectName, item.project), target: target || null, details }
               : { status, target: target || null });
       onDone();
     } catch (err) {
@@ -124,10 +134,15 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
         ? <input class="field" type="text" aria-label="Line text" value={text} maxLength={160} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
         : <span class="line-text" style={{ flex: '1 1 260px' }}>{item.text} <span class="muted small">({note})</span></span>}
       {mode !== 'manage' && <StatusSelect value={status} onChange={setStatus} />}
-      {words && <ProjectSelect projects={projects} owner={item.owner} value={project} onChange={setProject} />}
+      {words && mode === 'manage' && <ProjectSelect projects={projects} owner={item.owner} value={project} onChange={setProject} />}
+      {words && mode === 'own' && <ProjectPicker projects={projects} owner={item.owner} value={projectName} onChange={setProjectName} />}
       {mode !== 'status' && status !== 'done' && (
         <input class="field" type="date" aria-label={mode === 'manage' ? 'Due date' : 'Target date'} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
+      )}
+      {words && (
+        <textarea class="field add-details" aria-label="Details" rows={3} maxLength={DETAILS_MAX} placeholder="Details (optional)"
+          value={details} onInput={(e) => setDetails((e.target as HTMLTextAreaElement).value)} style={{ flexBasis: '100%' }} />
       )}
       <button class="btn btn-primary btn-small" type="submit">Save</button>
       <button class="btn btn-small" type="button" onClick={onDone}>Cancel</button>

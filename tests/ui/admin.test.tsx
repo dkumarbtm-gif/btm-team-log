@@ -106,7 +106,7 @@ describe('Projects', () => {
     window.location.hash = '#/today';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     const picker = await screen.findByRole('combobox', { name: 'Project' });
-    const options = () => [...(picker as HTMLSelectElement).options].map((o) => o.textContent);
+    const options = () => [...document.getElementById(picker.getAttribute('list')!)!.querySelectorAll('option')].map((o) => o.getAttribute('value'));
     await waitFor(() => expect(options()).toContain('Growth Desk'));
     expect(options()).not.toContain('BTM Website');
   });

@@ -390,3 +390,9 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Departments on People */
 .field-dept { min-width: 130px; max-width: 170px; }
+
+/* Personal projects and details */
+.field-project { min-width: 150px; max-width: 200px; }
+.add-details { width: 100%; min-height: 64px; resize: vertical; margin-top: 8px; font: inherit; }
+.add-details-toggle { margin: 6px 0 0 2px; }
+.line-details { margin: 6px 0 0; padding: 8px 10px; background: var(--line-soft); border-radius: 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
