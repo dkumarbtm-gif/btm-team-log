@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, screen } from '@testing-library/preact';
+import { render } from '@testing-library/preact';
+import { NotSetUp } from '../../src/ui/Gate';
 import { MEMBER, renderApp } from './helpers';
 
 afterEach(cleanup);
@@ -21,6 +23,14 @@ describe('the sign-in page', () => {
     expect(screen.getByRole('heading', { name: 'log your day, see the team' })).toBeTruthy();
     expect(screen.getByText('Your access is switched off. Ask Deepak if that’s a mistake.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('explains, before setup, that sign-in switches on once the app is connected', () => {
+    render(<NotSetUp />);
+    expect(screen.getByRole('heading', { name: 'log your day, see the team' })).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Sign in with Microsoft' }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(screen.getByText('Sign-in switches on once BTM Team Log is connected to Firebase and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.')).toBeTruthy();
   });
 
   it('puts the BTM logo in the side menu', () => {

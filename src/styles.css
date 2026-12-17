@@ -320,6 +320,7 @@ button, input, select { font: inherit; color: inherit; }
 .ms-mark { flex: none; background: #fff; border-radius: 3px; padding: 1px; }
 .signin-hint { margin: 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: #2d2d38; }
 .signin .form-error { max-width: 420px; text-align: center; }
+.signin-note { max-width: 440px; margin: 0; text-align: center; font-size: 13px; color: #4b4b57; }
 
 @media (max-width: 640px) {
   .connector, .sparkle { display: none; }

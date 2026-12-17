@@ -60,7 +60,15 @@ export function Out({ reason, email, onSignOut }: { reason: AccessOutReason; ema
 }
 
 export function NotSetUp() {
-  return <SignInPage message="BTM Team Log isn’t set up yet. See the README for the one-time setup." />;
+  return (
+    <SignInPage>
+      <button class="signin-cta" disabled>
+        <MicrosoftMark />
+        <span>Sign in with Microsoft</span>
+      </button>
+      <p class="signin-note">Sign-in switches on once BTM Team Log is connected to Firebase and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.</p>
+    </SignInPage>
+  );
 }
 
 export function Loading() {
