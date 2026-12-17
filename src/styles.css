@@ -57,7 +57,7 @@ button, input, select { font: inherit; color: inherit; }
 /* ---------- Frame: navy side menu + content ---------- */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
 /* Side panel after Deepak's reference (design-reference/deepak-ref-green-ribbons.webp): cream, green ribbons. */
-.nav { background: url('/brand/ribbons.svg') center bottom / 100% auto no-repeat, var(--cream); color: var(--leaf-ink); border-right: 1px solid var(--cream-line); display: flex; flex-direction: column; padding: var(--s5) var(--s4); position: sticky; top: 0; height: 100vh; }
+.nav { background: url('/brand/ribbons.svg') right bottom / auto 100% no-repeat, var(--cream); color: var(--leaf-ink); border-right: 1px solid var(--cream-line); display: flex; flex-direction: column; padding: var(--s5) var(--s4); position: sticky; top: 0; height: 100vh; }
 .brand { display: flex; align-items: center; gap: var(--s2); font-weight: 700; font-size: 15px; letter-spacing: -0.01em; padding: 0 var(--s2) var(--s5); }
 .brand-dark { color: var(--ink); padding: 0 0 var(--s4); font-size: 17px; }
 .brand-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--neon); box-shadow: inset 0 -7px 0 rgba(255, 255, 255, 0.18); }

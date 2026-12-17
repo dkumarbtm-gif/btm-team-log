@@ -31,11 +31,12 @@ ${ribbons.map(([d, wd]) => ribbon(d, wd)).join('\n')}
 }
 const NOTE = "Our own drawing in the system of Deepak's reference (design-reference/deepak-ref-green-ribbons.webp): green ribbons with fine lines on cream.";
 
+// Side panel: ribbons meander down the right edge (clear of the menu text) and gather at the foot.
 fs.writeFileSync('public/brand/ribbons.svg', svg(240, 900, [
-  ['M 170 -30 C 150 40, 215 95, 255 55 S 270 -20, 215 -5', 24],
-  ['M -30 620 C 60 560, 160 600, 175 680 S 105 805, 45 765 S 15 640, 120 645 S 265 725, 250 830', 30],
-  ['M 270 555 C 205 600, 215 690, 140 725 S 15 705, 30 825 S 150 935, 225 885', 26],
-  ['M -30 905 C 35 835, 95 865, 125 925', 22],
+  ['M 262 70 C 185 115, 182 205, 228 245 S 272 335, 208 385 S 168 470, 222 520 S 276 600, 212 665', 22],
+  ['M 268 330 C 222 352, 232 430, 262 452', 16],
+  ['M 205 690 C 140 712, 150 800, 212 810 S 282 758, 240 722 S 150 760, 122 862 S 165 935, 255 902', 26],
+  ['M -30 885 C 30 820, 92 858, 112 932', 20],
 ], NOTE));
 
 fs.writeFileSync('public/brand/email-ribbons.svg', svg(600, 120, [
