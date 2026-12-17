@@ -1,0 +1,10 @@
+{
+  "firebase": {
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "appId": ""
+  },
+  "tenantId": "",
+  "appUrl": "https://dkumarbtm-gif.github.io/btm-team-log/"
+}

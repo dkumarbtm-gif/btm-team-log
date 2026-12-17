@@ -1,0 +1,178 @@
+// The checks both stores run before writing, so people get the same plain-English messages
+// whichever store is in use. firestore.rules enforces the same things on the server.
+import { isBtmEmail, normEmail, OWNER } from '../lib/access';
+import { inWindow } from '../lib/dates';
+import { canChangeStatus, canDelete, canEditFully, cleanText, STATUSES, textError } from '../lib/items';
+import type { InAccess, Item, ItemPatch, NewItem, Person } from './types';
+
+export const MSG = {
+  window: 'You can add lines for the last 7 days only.',
+  oldLine: 'This line is more than 7 days old, so only its status and target date can change.',
+  oldDone: 'This line is more than 7 days old and finished, so it can’t change.',
+  oldDoneDelete: 'This line is more than 7 days old and finished, so it can’t be deleted.',
+  notMine: 'You can only change your own lines.',
+  gone: 'That line no longer exists.',
+  status: 'Pick a status.',
+  ownLog: 'You can only see your own log.',
+  teamLog: 'You can only see your own log and your team’s.',
+  leadSelf: 'Someone can’t be their own team leader.',
+  leadNotYet: 'Pick someone who is switched on and has signed in at least once.',
+  team: 'Only Directors and admins can see the team.',
+  admins: 'Only admins can manage people.',
+  domain: 'Only @btm-financial.com addresses can be added.',
+  exists: 'That person is already on the team.',
+  name: 'Add their name.',
+  owner: 'The owner can’t be switched off or lose admin.',
+  ownerRemove: 'The owner can’t be removed.',
+  history: 'This person has log lines. Switch them off instead, so their history is kept.',
+  noPerson: 'That person is not on the team.',
+  project: 'Give the project a name (40 characters at most).',
+  noProject: 'That project no longer exists.',
+  signIn: 'Please sign in first.',
+  ownerOnly: 'Only the owner can bring in the Daily Tracker history.',
+  localNoSend: 'Sending works on the live site, where you sign in with Microsoft.',
+  mailPopup: 'The Microsoft window was blocked or closed before you allowed sending. Nothing was sent. Try again, and allow pop-ups for this site.',
+  mailNoToken: 'Microsoft didn’t give permission to send. Nothing was sent. See “Sending invites” in the README.',
+  mailOtherUser: 'Pick the same Microsoft account you’re signed in with. Nothing was sent.',
+  mailNotStamped: 'The invite was sent, but it couldn’t be marked as invited here. Don’t send it again.',
+  nameLong: 'Keep the name to 80 characters.',
+  titleLong: 'Keep the job title to 80 characters.',
+  phone: 'Use digits, spaces and + ( ) - only for the phone number.',
+  photoBad: 'That photo couldn’t be used. Try a different picture.',
+  photoBig: 'That photo is too large. Try a smaller picture.',
+  notYet: 'They need to sign in once before they can be made admin or Director.',
+  startAsMember: 'New people start as members. Only the owner can add someone as admin or Director straight away.',
+  denied: 'You don’t have permission to do that. If you think you should, ask an admin.',
+  loadFailed: 'Some of the team log couldn’t load. Check your internet connection and reload the page. If the app was only just set up, the database can need a few minutes to get ready.',
+} as const;
+
+const fail = (m: string): never => { throw new Error(m); };
+
+/** A new line, cleaned, with its doneDate. */
+export function checkNewItem(n: NewItem, today: string): Omit<Item, 'id' | 'owner' | 'createdAt' | 'updatedAt'> {
+  const err = textError(n.text);
+  if (err) fail(err);
+  if (!STATUSES.includes(n.status)) fail(MSG.status);
+  if (!inWindow(n.date, today)) fail(MSG.window);
+  return {
+    text: cleanText(n.text), status: n.status, project: n.project, date: n.date, target: n.target,
+    doneDate: n.status === 'done' ? n.date : null,
+  };
+}
+
+/** Only the fields that actually change (including doneDate), or an error. */
+export function planItemUpdate(item: Item, p: ItemPatch, today: string): Partial<Item> {
+  const next: Partial<Item> = {};
+  if (p.text !== undefined && cleanText(p.text) !== item.text) { const err = textError(p.text); if (err) fail(err); }
+  const wanted: Partial<Item> = { ...p, ...(p.text !== undefined ? { text: cleanText(p.text) } : {}) };
+  for (const k of ['text', 'status', 'project', 'date', 'target'] as const) {
+    if (k in wanted && wanted[k] !== item[k]) (next as Record<string, unknown>)[k] = wanted[k];
+  }
+  if (!canEditFully(item, today)) {
+    if (!canChangeStatus(item, today)) fail(MSG.oldDone);
+    if ('text' in next || 'project' in next || 'date' in next) fail(MSG.oldLine);
+  }
+  if (next.status !== undefined && !STATUSES.includes(next.status)) fail(MSG.status);
+  if (next.date !== undefined && !inWindow(next.date, today)) fail(MSG.window);
+  const status = next.status ?? item.status;
+  if (status === 'done' && item.status !== 'done') next.doneDate = today;
+  if (status !== 'done' && item.doneDate !== null) next.doneDate = null;
+  return next;
+}
+
+export function checkDelete(item: Item, today: string): void {
+  if (!canDelete(item, today)) fail(MSG.oldDoneDelete);
+}
+
+export function checkNewPerson(p: { email: string; name: string; admin?: boolean; director?: boolean }, alreadyThere: (email: string) => boolean, byOwner = false): { email: string; name: string } {
+  if ((p.admin || p.director) && !byOwner) fail(MSG.startAsMember);
+  const email = normEmail(p.email);
+  if (!isBtmEmail(email)) fail(MSG.domain);
+  if (alreadyThere(email)) fail(MSG.exists);
+  const name = cleanText(p.name);
+  if (!name) fail(MSG.name);
+  return { email, name };
+}
+
+export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active'>>>(current: Person, p: T, byOwner = false): T {
+  const email = current.email;
+  if (email === OWNER && (p.active === false || p.admin === false)) fail(MSG.owner);
+  const grants = (p.admin === true && !current.admin) || (p.director === true && !current.director);
+  if (grants && current.lastSignInAt === null && email !== OWNER && !byOwner) fail(MSG.notYet);
+  if (p.name !== undefined) {
+    const name = cleanText(p.name);
+    if (!name) fail(MSG.name);
+    return { ...p, name };
+  }
+  return p;
+}
+
+export function checkRemove(person: Person): void {
+  if (person.email === OWNER) fail(MSG.ownerRemove);
+  if (person.hasHistory) fail(MSG.history);
+}
+
+export function cleanProjectName(name: string): string {
+  const n = cleanText(name);
+  if (!n || n.length > 40) fail(MSG.project);
+  return n;
+}
+
+/** Whose lines a query may cover: everyone (Directors and admins), or a list of people. */
+export type Scope = { all: true } | { all: false; owners: string[] };
+
+/**
+ * Directors and admins see everyone; a team leader sees themselves and their team; a member sees
+ * only themselves. Asking for anyone else is refused with a plain message.
+ */
+export function scopeFor(access: InAccess, team: Person[], owner?: string): Scope {
+  if (access.seesAll) return owner ? { all: false, owners: [owner] } : { all: true };
+  const mine = [access.email, ...team.map((p) => p.email)];
+  if (owner) {
+    if (!mine.includes(owner)) fail(team.length ? MSG.teamLog : MSG.ownLog);
+    return { all: false, owners: [owner] };
+  }
+  return { all: false, owners: mine };
+}
+
+/** A team leader must be someone else, switched on, who has signed in at least once. */
+export function checkLead(target: Person, lead: Person | null): void {
+  if (lead && lead.email === target.email) fail(MSG.leadSelf);
+  if (!lead || !lead.active || lead.lastSignInAt === null) fail(MSG.leadNotYet);
+}
+
+/** People who name `me` as their leader, set after `me`'s record was created (mirrors the rules). */
+export function teamOf(me: Person, people: Person[]): Person[] {
+  return people.filter((p) => p.lead === me.email && p.leadSince !== null && p.leadSince > me.addedAt);
+}
+
+export const PHOTO_MAX = 40000;
+
+/** The signed-in person's profile edits, cleaned; empty title or phone become null. */
+export function checkProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' | 'photo'>>): Partial<Pick<Person, 'name' | 'title' | 'phone' | 'photo'>> {
+  const out: Partial<Pick<Person, 'name' | 'title' | 'phone' | 'photo'>> = {};
+  if (p.name !== undefined) {
+    const name = cleanText(p.name);
+    if (!name) fail(MSG.name);
+    if (name.length > 80) fail(MSG.nameLong);
+    out.name = name;
+  }
+  if (p.title !== undefined) {
+    const title = cleanText(p.title ?? '');
+    if (title.length > 80) fail(MSG.titleLong);
+    out.title = title || null;
+  }
+  if (p.phone !== undefined) {
+    const phone = (p.phone ?? '').trim().replace(/\s+/g, ' ');
+    if (phone.length > 30 || !/^[0-9+() .-]*$/.test(phone)) fail(MSG.phone);
+    out.phone = phone || null;
+  }
+  if (p.photo !== undefined) {
+    if (p.photo !== null) {
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.photo)) fail(MSG.photoBad);
+      if (p.photo.length >= PHOTO_MAX) fail(MSG.photoBig);
+    }
+    out.photo = p.photo;
+  }
+  return out;
+}

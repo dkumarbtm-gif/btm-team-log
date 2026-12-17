@@ -1,0 +1,64 @@
+import { href, type Route } from './route';
+import { useSession, useStore } from './context';
+import { Avatar } from './parts/Avatar';
+
+type Link = { route: Route; label: string };
+
+export function Nav({ current }: { current: Route['name'] }) {
+  const store = useStore();
+  const { me, access, team } = useSession();
+  const groups: Array<{ title: string; links: Link[] }> = [
+    { title: 'Me', links: [
+      { route: { name: 'summary' }, label: 'My summary' },
+      { route: { name: 'today' }, label: 'My day' },
+      { route: { name: 'week' }, label: 'My week' },
+      { route: { name: 'profile' }, label: 'My profile' },
+    ] },
+  ];
+  if (access.seesAll || team.length > 0) {
+    groups.push({ title: access.seesAll ? 'Team' : 'My team', links: [
+      { route: { name: 'team' }, label: 'Team today' },
+      { route: { name: 'team-week' }, label: 'Team week' },
+      { route: { name: 'overdue' }, label: 'Overdue' },
+    ] });
+  }
+  if (access.admin) {
+    groups.push({ title: 'Admin', links: [{ route: { name: 'people' }, label: 'People' }, { route: { name: 'projects' }, label: 'Projects' }] });
+  }
+  const roles = [access.isOwner && 'Owner', !access.isOwner && access.admin && 'Admin', me.director && 'Director'].filter(Boolean).join(' · ');
+  return (
+    <nav class="nav" aria-label="Main">
+      <div class="brand">
+        <img class="nav-logo" src={`${import.meta.env.BASE_URL}brand/btm-logo-white.webp`} alt="BTM Financial" width={97} height={40} />
+        <span class="brand-name">Team Log</span>
+      </div>
+      <div class="nav-groups">
+        {groups.map((g) => (
+          <div class="nav-group" key={g.title} role="group" aria-label={g.title}>
+            <div class="nav-title" aria-hidden="true">{g.title}</div>
+            {g.links.map((l) => (
+              <a key={l.label} class="nav-link" href={href(l.route)} aria-current={current === l.route.name || (current === 'person' && l.route.name === 'team') ? 'page' : undefined}>
+                {l.label}
+              </a>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div class="nav-foot">
+        <a class="nav-me" href="#/profile" title="My profile">
+          <Avatar person={me} size={32} />
+          <span>
+            <span class="nav-name">{me.name}</span>
+            {roles && <span class="nav-roles">{roles}</span>}
+          </span>
+        </a>
+        <button class="btn btn-ghost-dark" onClick={() => void store.signOut()}>Sign out</button>
+      </div>
+    </nav>
+  );
+}
+
+export function initials(name: string): string {
+  const parts = name.replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+}

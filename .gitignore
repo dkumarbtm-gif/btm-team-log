@@ -1,0 +1,11 @@
+node_modules
+dist
+*.log
+.firebase/
+.superpowers/
+.DS_Store
+.claude/
+
+# Design write-ups, build plans and pin pictures stay on this Mac (not in the public repo).
+docs/
+design-reference/
