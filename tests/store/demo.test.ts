@@ -212,6 +212,13 @@ describe('demo store', () => {
     expect(latest<Item[]>((cb) => s.watchDays({ from: '2026-12-16', to: '2026-12-18' }, cb)).find((i) => i.id === 'tracker-2026-12-16-00')?.status).toBe('done');
   });
 
+  it('can\'t send test emails from the preview on this Mac', async () => {
+    s.viewAs(OWNER);
+    await expect(s.sendTestEmail({ subject: 'x', html: '<p>x</p>', inline: [] })).rejects.toThrow('Sending works on the live site, where you sign in with Microsoft.');
+    s.viewAs(MEMBER);
+    await expect(s.sendTestEmail({ subject: 'x', html: '<p>x</p>', inline: [] })).rejects.toThrow('Only admins can manage people.');
+  });
+
   it('turns away a switched-off person', () => {
     s.viewAs('off@btm-financial.com');
     expect(session()).toEqual({ status: 'out', reason: 'switched-off', email: 'off@btm-financial.com' });

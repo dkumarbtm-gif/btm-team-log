@@ -20,6 +20,7 @@ export function People() {
   const people = peopleOrNull ?? [];
   const [error, setError] = useState('');
   const [inviting, setInviting] = useState<Person | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const run = async (fn: () => Promise<void>) => {
     setError('');
     try { await fn(); } catch (e) { setError((e as Error).message); }
@@ -33,6 +34,7 @@ export function People() {
           <h1 class="page-title">People</h1>
           <p class="page-sub">{people.filter((p) => p.active).length} on the team · only @btm-financial.com addresses can sign in</p>
         </div>
+        <button class="btn" onClick={() => setPreviewing(true)}>Preview the invite email</button>
       </div>
       <AddPerson byOwner={owner0} />
       {error && <p class="form-error" role="alert">{error}</p>}
@@ -76,6 +78,7 @@ export function People() {
         Switching someone off keeps their history and stops them signing in. Send invite shows you the branded email first; it goes from your own Outlook only when you click Send.
       </p>
       {inviting && <InviteDialog person={inviting} onClose={() => setInviting(null)} />}
+      {previewing && <InviteDialog person={null} onClose={() => setPreviewing(false)} />}
     </>
   );
 }

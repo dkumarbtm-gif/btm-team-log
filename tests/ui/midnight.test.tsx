@@ -21,7 +21,7 @@ describe('a page left open past midnight in India', () => {
     act(() => { window.dispatchEvent(new Event('focus')); });
     expect(await screen.findByText('Sat 19 Dec · India time')).toBeTruthy();
 
-    const input = screen.getByRole('textbox', { name: 'New line' });
+    const input = screen.getByRole('textbox', { name: 'New task' });
     fireEvent.input(input, { target: { value: 'Late reply to a client email' } });
     fireEvent.submit(input.closest('form')!);
 

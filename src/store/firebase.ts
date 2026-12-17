@@ -336,6 +336,17 @@ export function createFirebaseStore(
         throw new Error(MSG.mailNotStamped);
       }
     }),
+    sendTestEmail: (mail) => guard(async () => {
+      requireAdmin();
+      const { me } = inSession();
+      const token = await getMailToken();
+      try {
+        await sendMail(token, { to: { name: me.name, email: me.email }, ...mail });
+      } catch (e) {
+        if (e instanceof MailError && (e.status === 401 || e.status === 403)) mailTokens.clear();
+        throw e;
+      }
+    }),
     markInvited: (email) => guard(async () => {
       requireAdmin();
       await updateDoc(doc(db, 'people', email), { invitedAt: serverTimestamp() });

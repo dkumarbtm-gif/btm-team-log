@@ -100,6 +100,8 @@ export interface Store {
   markInvited(email: string): Promise<void>;
   /** Admins: send a branded invite from their own Outlook (Microsoft Graph), then mark them invited. */
   sendInvite(to: Person, mail: Omit<OutgoingMail, 'to'>): Promise<void>;
+  /** Admins: send an email to themselves (a test of the invite); nothing is marked. */
+  sendTestEmail(mail: Omit<OutgoingMail, 'to'>): Promise<void>;
   /**
    * Owner only: bring in lines (fixed ids) and projects; lines already here are skipped, and earlier
    * Up next lines (tracker-next-…) no longer in `lines` and still open are marked done today.

@@ -34,6 +34,18 @@ describe('People', () => {
     expect(await within(row(/member1@btm-financial\.com/)).findByText('Invited 18 Dec')).toBeTruthy();
   });
 
+  it('lets you preview the invite email and send yourself a test first', () => {
+    renderApp(OWNER, '#/people');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview the invite email' }));
+    const dialog = screen.getByRole('dialog', { name: 'Invite email preview' });
+    expect(within(dialog).getByTitle('Email preview')).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Send a test to me' })).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Send from my Outlook' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(row(/member1@btm-financial\.com/)).getByRole('button', { name: 'Send invite' }));
+    expect(within(screen.getByRole('dialog', { name: 'Invite Meera Iyer' })).getByRole('button', { name: 'Send a test to me' })).toBeTruthy();
+  });
+
   it('closes the invite without sending', () => {
     renderApp(OWNER, '#/people');
     fireEvent.click(within(row(/member1@btm-financial\.com/)).getByRole('button', { name: 'Send invite' }));

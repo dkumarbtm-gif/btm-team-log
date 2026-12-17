@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import { addDays, formatDay, weekDays } from '../../lib/dates';
+import { addDays, formatDay, inWindow, weekDays } from '../../lib/dates';
 import { linesForDay } from '../../lib/items';
 import type { Item } from '../../store/types';
 import { useProjects, useSession, useStore, useToday, useWatch } from '../context';
+import { AddLine } from '../parts/AddLine';
 import { DayMarker } from '../parts/DayMarker';
 import { LineRow } from '../parts/LineRow';
 import { LoadingCard } from '../parts/LoadingCard';
@@ -35,6 +36,8 @@ export function MyWeek() {
   const days = weekDays(anchor);
   const itemsOrNull = useWatch<Item[] | null>((cb) => store.watchDays({ owner: me.email, from: days[0], to: days[6] }, cb), [store, me.email, days[0]], null);
   const items = itemsOrNull ?? [];
+  // Days of this week that can still be filled in (the 7-day window), newest first.
+  const fillable = days.filter((d) => inWindow(d, today)).reverse();
 
   return (
     <>
@@ -45,6 +48,7 @@ export function MyWeek() {
         </div>
         <WeekSwitcher anchor={anchor} setAnchor={setAnchor} today={today} />
       </div>
+      {fillable.length > 0 && <AddLine key={days[0]} days={fillable} projects={projects} />}
       {!itemsOrNull ? <LoadingCard /> : <div class="feed-list">
         {days.map((d) => {
           const lines = linesForDay(items, d);

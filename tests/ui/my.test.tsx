@@ -10,7 +10,7 @@ afterEach(cleanup);
 const today = () => screen.getByRole('region', { name: 'Today' });
 const open = () => screen.getByRole('region', { name: 'Open' });
 const addLine = (text: string) => {
-  const input = screen.getByRole('textbox', { name: 'New line' });
+  const input = screen.getByRole('textbox', { name: 'New task' });
   fireEvent.input(input, { target: { value: text } });
   fireEvent.submit(input.closest('form')!);
 };
@@ -19,10 +19,11 @@ describe('My day', () => {
   it('adds a typed line as Done under today', async () => {
     renderApp('member3@btm-financial.com');
     expect(within(today()).getByText('Nothing logged yet today.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Log task' })).toBeTruthy();
     addLine('Client emails: RBCC follow-up');
     expect(await within(today()).findByText('Client emails: RBCC follow-up')).toBeTruthy();
     expect(within(today()).getByText('Done')).toBeTruthy();
-    expect((screen.getByRole('textbox', { name: 'New line' }) as HTMLInputElement).value).toBe('');
+    expect((screen.getByRole('textbox', { name: 'New task' }) as HTMLInputElement).value).toBe('');
   });
 
   it('asks for a target date only when the line is not done', () => {
@@ -80,6 +81,23 @@ describe('My week', () => {
     renderApp(MEMBER, '#/week');
     const days = ['Mon 14 Dec', 'Tue 15 Dec', 'Wed 16 Dec', 'Thu 17 Dec', 'Fri 18 Dec', 'Sat 19 Dec', 'Sun 20 Dec'];
     days.forEach((d) => expect(screen.getByRole('heading', { name: d })).toBeTruthy());
+  });
+
+  it('logs a task for a day of this week', async () => {
+    renderApp('member3@btm-financial.com', '#/week');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Day' }), { target: { value: '2026-12-16' } });
+    const input = screen.getByRole('textbox', { name: 'New task' });
+    fireEvent.input(input, { target: { value: 'Client onboarding call notes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Log task' }));
+    expect(await within(screen.getByRole('region', { name: 'Wed 16 Dec' })).findByText('Client onboarding call notes')).toBeTruthy();
+  });
+
+  it('offers only days that can still be filled in', () => {
+    renderApp(MEMBER, '#/week');
+    const days = [...(screen.getByRole('combobox', { name: 'Day' }) as HTMLSelectElement).options].map((o) => o.value);
+    expect(days).toEqual(['2026-12-18', '2026-12-17', '2026-12-16', '2026-12-15', '2026-12-14']);
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.queryByRole('textbox', { name: 'New task' })).toBeNull();
   });
 
   it('offers no edit or delete on finished lines older than 7 days', () => {

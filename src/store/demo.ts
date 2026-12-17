@@ -211,6 +211,10 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       requireAdmin();
       throw new Error(MSG.localNoSend);
     },
+    async sendTestEmail() {
+      requireAdmin();
+      throw new Error(MSG.localNoSend);
+    },
     async addProject(name) {
       requireAdmin();
       const n = cleanProjectName(name);

@@ -50,6 +50,9 @@ again.
 - **Add someone:** People → type their name and their BTM email (the address they sign in to Microsoft
   with) → **Add person**. Adding someone sends nothing. As the owner, you can tick **Admin** or
   **Director** right there; people added by other admins start as members.
+- **Preview the invite and test it:** **Preview the invite email** (top of People) shows the branded
+  email addressed to you. **Send a test to me** sends it to your own inbox, marked [Test], so you can see
+  it in Outlook before inviting anyone. The same button is in every invite.
 - **Invite them:** click **Send invite** on their row. You see the exact branded email first (the BTM
   header, a **Sign in to BTM Team Log** button, how to sign in, and your Sales Desk signature with your
   photo, name and job title from **My profile**). It goes only when you click **Send from my Outlook**:
@@ -109,9 +112,10 @@ only you can have lines older than 7 days or up to 250 characters long.
   each finished month is folded into one line you click to open. Nothing is ever thrown away.
   Each person's page shows the same summary and history. A summary is seen by the person, their team
   leader, Directors and admins.
-- **My day:** add a line, today's lines, your open lines, and Up next (lines with a target date). You can
-  pick any of the last 7 days to fill in a day you missed.
-- **My week:** your week, Monday to Sunday.
+- **My day:** **Log task** for today (or any of the last 7 days), today's tasks, your open tasks, and Up
+  next (tasks with a target date).
+- **My week:** your week, Monday to Sunday, with its own **Log task** box and a day picker for the days
+  that can still be filled in (the last 7).
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
@@ -253,9 +257,9 @@ public website. (The automated tests use their own made-up sample team.)
 ## Tests
 
 - `npm test`: the date, line, summary, tracker, email and access rules, the local store and every screen
-  (144 tests).
+  (156 tests).
 - `npm run test:rules`: the database rules and the Firebase connection, against Google's local Firebase
-  emulators (50 tests). It needs Java 21, already downloaded to `~/.local/temurin-21-jre`:
+  emulators (51 tests). It needs Java 21, already downloaded to `~/.local/temurin-21-jre`:
 
 ```bash
 cd ~/Projects/"BTM Team Log" && export PATH="$HOME/.local/node/bin:$PATH" JAVA_HOME="$(ls -d ~/.local/temurin-21-jre/*/Contents/Home)" && npm run test:rules
