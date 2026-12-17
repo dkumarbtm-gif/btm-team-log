@@ -7,6 +7,7 @@ import { isOpen } from '../lib/items';
 import {
   checkAssign, checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkOwnDelete, checkProfile, checkNewPerson, checkPersonUpdate, checkRemove, cleanProjectName, MSG,
   planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
+  checkLinks, checkProjectDescription, fillFromTracker,
 } from './checks';
 import type { Comment, InAccess, InboxEntry, Item, ItemPatch, NewItem, Person, Project, Session, Store, Unsub } from './types';
 
@@ -48,7 +49,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       s.items = s.items.map((i) => ({ ...i, assignedBy: i.assignedBy ?? null, assignedByName: i.assignedByName ?? null, commentCount: i.commentCount ?? 0, details: i.details ?? null }));
       s.people = s.people.map((p) => ({ ...p, inboxSeenAt: p.inboxSeenAt ?? null, department: p.department ?? null }));
       // Projects were shared before; the ones already here are the owner's.
-      s.projects = s.projects.map((p) => ({ ...p, owner: p.owner ?? OWNER }));
+      s.projects = s.projects.map((p) => ({ ...p, owner: p.owner ?? OWNER, description: p.description ?? null, links: p.links ?? [] }));
       // A line someone else logged on one keeps it: they get their own copy, as in the database update.
       const copies = new Map<string, Project>();
       s.items = s.items.map((i) => {
@@ -308,7 +309,12 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
     async importHistory({ projects, lines }) {
       const { me, access } = inSession();
       if (!access.isOwner) throw new Error(MSG.ownerOnly);
-      projects.forEach((p) => { if (!state.projects.some((x) => x.id === p.id)) state.projects.push({ ...p, owner: me.email }); });
+      projects.forEach(({ about: _a, link: _l, ...p }) => {
+        if (!state.projects.some((x) => x.id === p.id)) state.projects.push({ ...p, owner: me.email, description: null, links: [] });
+      });
+      projects.forEach((t) => state.projects
+        .filter((p) => p.owner === me.email && (p.id === t.id || p.name.toLowerCase() === t.name.trim().toLowerCase()))
+        .forEach((p) => fillFromTracker(p, t.about, t.link)));
       const have = new Set(state.items.map((i) => i.id));
       const fresh = lines.filter((l) => !have.has(l.id));
       const t = now().getTime();
@@ -336,7 +342,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       if (existing) { existing.active = true; changed(); return existing.id; }
       const order = Math.max(0, ...mine.map((p) => p.order)) + 1;
       const id = `p${now().getTime().toString(36)}${++counter}`;
-      state.projects.push({ id, name: n, active: true, order, owner: me.email });
+      state.projects.push({ id, name: n, active: true, order, owner: me.email, description: null, links: [] });
       changed();
       return id;
     },
@@ -345,7 +351,11 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       const proj = state.projects.find((x) => x.id === id);
       if (!proj) throw new Error(MSG.noProject);
       if (proj.owner !== me.email) throw new Error(MSG.projectNotYours);
-      Object.assign(proj, p, p.name !== undefined ? { name: cleanProjectName(p.name) } : {});
+      const clean: Partial<Project> = { ...p };
+      if (p.name !== undefined) clean.name = cleanProjectName(p.name);
+      if (p.description !== undefined) clean.description = checkProjectDescription(p.description);
+      if (p.links !== undefined) clean.links = checkLinks(p.links);
+      Object.assign(proj, clean);
       changed();
     },
   };

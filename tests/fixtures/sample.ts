@@ -16,7 +16,7 @@ export const DEMO_PEOPLE: Array<Pick<Person, 'email' | 'name' | 'admin' | 'direc
 /** The sample projects; every sample person keeps their own copy (ids like p4-member1). */
 export const DEMO_PROJECTS: Array<Omit<Project, 'owner'>> = [
   'Growth Desk', 'Client outreach', 'Email Studio', 'BTM Website', 'Outsourcing site', 'LinkedIn Studio', 'HR system', 'Films', 'IT setup',
-].map((name, i) => ({ id: `p${i + 1}`, name, active: true, order: i + 1 }));
+].map((name, i) => ({ id: `p${i + 1}`, name, active: true, order: i + 1, description: null, links: [] }));
 
 const WORK: Array<[string, string]> = [
   ['p1', 'Growth Desk: bank list review'], ['p2', 'Client emails: follow-ups'], ['p4', 'Website review with the vendor'],

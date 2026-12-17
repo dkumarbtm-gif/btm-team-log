@@ -27,6 +27,35 @@ async function logTask(text: string, o: { project?: string; details?: string } =
   await screen.findAllByText(text); // saving adds the project first, then the line
 }
 
+describe('project description and links on My projects', () => {
+  const films = () => screen.getByRole('row', { name: /^Films/ });
+  it('the owner adds a description and links; they show under the project and open in a new tab', async () => {
+    renderApp(MEMBER, '#/projects');
+    fireEvent.click(within(films()).getByRole('button', { name: 'Details' }));
+    fireEvent.input(screen.getByRole('textbox', { name: 'Description for Films' }), { target: { value: 'Explainer videos for our apps' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    fireEvent.input(screen.getByRole('textbox', { name: 'Link 1 label' }), { target: { value: 'Showreel' } });
+    fireEvent.input(screen.getByRole('textbox', { name: 'Link 1 address' }), { target: { value: 'https://films.example.com' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save details' })); });
+    expect(within(films()).getByText('Explainer videos for our apps')).toBeTruthy();
+    const link = within(films()).getByRole('link', { name: 'Showreel' });
+    expect(link.getAttribute('href')).toBe('https://films.example.com');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('an address that isn’t a web address shows an error and saves nothing', async () => {
+    renderApp(MEMBER, '#/projects');
+    fireEvent.click(within(films()).getByRole('button', { name: 'Details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    fireEvent.input(screen.getByRole('textbox', { name: 'Link 1 label' }), { target: { value: 'Run' } });
+    fireEvent.input(screen.getByRole('textbox', { name: 'Link 1 address' }), { target: { value: 'javascript:alert(1)' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Save details' })); });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/web address/);
+    expect(within(films()).queryByRole('link')).toBeNull();
+  });
+});
+
 describe('your own projects', () => {
   it('typing a new project name while logging adds it to My projects and tags the line', async () => {
     renderApp(MEMBER, '#/today');

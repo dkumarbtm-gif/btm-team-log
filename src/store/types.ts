@@ -69,13 +69,25 @@ export type InboxEntry =
   | { kind: 'comment'; at: number; item: Item; comment: Comment };
 
 /** One person's project; each person keeps their own list. */
+export interface ProjectLink {
+  label: string;
+  url: string;
+}
+
 export interface Project {
   id: string;
   name: string;
   active: boolean;
   order: number;
   owner: string;
+  /** A short description (up to 300 characters), or none. */
+  description: string | null;
+  /** Up to 5 links, each a label and an http(s) address. */
+  links: ProjectLink[];
 }
+
+/** A project as the Daily Tracker import sends it: its "about" and "link" fill empty details. */
+export type ImportProject = Pick<Project, 'id' | 'name' | 'active' | 'order'> & { about?: string; link?: string };
 
 export type InAccess = Extract<Access, { kind: 'in' }>;
 
@@ -146,8 +158,8 @@ export interface Store {
    * Owner only: bring in lines (fixed ids) and projects; lines already here are skipped, and earlier
    * Up next lines (tracker-next-…) no longer in `lines` and still open are marked done today.
    */
-  importHistory(input: { projects: Array<Omit<Project, 'owner'>>; lines: ImportLine[] }): Promise<{ added: number; skipped: number; closed: number }>;
+  importHistory(input: { projects: ImportProject[]; lines: ImportLine[] }): Promise<{ added: number; skipped: number; closed: number }>;
   /** Adds to your own projects (or reuses one you have with that name); returns its id. */
   addProject(name: string): Promise<string>;
-  updateProject(id: string, p: Partial<Pick<Project, 'name' | 'active' | 'order'>>): Promise<void>;
+  updateProject(id: string, p: Partial<Pick<Project, 'name' | 'active' | 'order' | 'description' | 'links'>>): Promise<void>;
 }

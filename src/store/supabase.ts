@@ -8,6 +8,7 @@ import { MailError, sendMail, type OutgoingMail } from './graph';
 import {
   checkAssign, checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkNewPerson, checkOwnDelete, checkPersonUpdate, checkProfile, checkRemove,
   cleanProjectName, MSG, planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
+  checkLinks, checkProjectDescription,
 } from './checks';
 import type { Comment, InAccess, InboxEntry, Item, Person, Project, Session, Store, Unsub } from './types';
 
@@ -32,7 +33,10 @@ export function toItem(r: Row): Item {
     details: r.details ?? null,
   };
 }
-const toProject = (r: Row): Project => ({ id: r.id, name: r.name, active: !!r.active, order: Number(r.sort_order) || 0, owner: r.owner });
+const toProject = (r: Row): Project => ({
+  id: r.id, name: r.name, active: !!r.active, order: Number(r.sort_order) || 0, owner: r.owner,
+  description: r.description ?? null, links: Array.isArray(r.links) ? r.links : [],
+});
 const toComment = (r: Row): Comment => ({
   id: r.id, itemId: r.item_id, author: r.author, authorName: r.author_name, body: r.body, createdAt: ms(r.created_at) ?? 0,
 });
@@ -382,6 +386,8 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
       if (p.name !== undefined) patch.name = cleanProjectName(p.name);
       if (p.active !== undefined) patch.active = p.active;
       if (p.order !== undefined) patch.sort_order = p.order;
+      if (p.description !== undefined) patch.description = checkProjectDescription(p.description);
+      if (p.links !== undefined) patch.links = checkLinks(p.links);
       await api.rpc('update_project', { p_id: id, p_patch: patch });
     }),
   };

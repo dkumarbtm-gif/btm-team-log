@@ -8,7 +8,7 @@ const NOT_TRACKER = 'That doesn’t look like the Daily Tracker’s data file.';
 
 type TrackerItem = { p?: string; t: string; s?: string };
 export type TrackerData = {
-  projects: Array<{ id: string; name: string }>;
+  projects: Array<{ id: string; name: string; about?: string; link?: string }>;
   next: TrackerItem[];
   days: Array<{ date: string; items: TrackerItem[] }>;
 };
@@ -37,7 +37,8 @@ export function parseTracker(text: string): TrackerData {
   const d = data as Partial<TrackerData> | null;
   if (!d || !Array.isArray(d.days) || !Array.isArray(d.projects)) throw new Error(NOT_TRACKER);
   return {
-    projects: d.projects.filter((p) => p && typeof p.id === 'string' && ID.test(p.id) && typeof p.name === 'string'),
+    projects: d.projects.filter((p) => p && typeof p.id === 'string' && ID.test(p.id) && typeof p.name === 'string')
+      .map((p) => ({ id: p.id, name: p.name, about: typeof p.about === 'string' ? p.about : undefined, link: typeof p.link === 'string' ? p.link : undefined })),
     next: Array.isArray(d.next) ? d.next.filter(isItem) : [],
     days: d.days.filter((x) => x && isDate(x.date) && Array.isArray(x.items)).map((x) => ({ date: x.date, items: x.items.filter(isItem) })),
   };

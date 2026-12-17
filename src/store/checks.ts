@@ -4,7 +4,7 @@ import { isBtmEmail, normEmail, OWNER } from '../lib/access';
 import { inWindow } from '../lib/dates';
 import { canAssign, isAssigned } from '../lib/collab';
 import { canChangeStatus, canDelete, canEditFully, cleanText, STATUSES, textError } from '../lib/items';
-import type { InAccess, Item, ItemPatch, NewItem, Person, Project } from './types';
+import type { InAccess, Item, ItemPatch, NewItem, Person, Project, ProjectLink } from './types';
 
 export const MSG = {
   window: 'You can add lines for the last 7 days only.',
@@ -29,6 +29,9 @@ export const MSG = {
   noPerson: 'That person is not on the team.',
   project: 'Give the project a name (40 characters at most).',
   noProject: 'That project no longer exists.',
+  projectDescription: 'Keep the description to 300 characters.',
+  link: 'Each link needs a label (up to 40 characters) and a web address starting with https:// or http://.',
+  links: 'Up to 5 links per project.',
   signIn: 'Please sign in first.',
   ownerOnly: 'Only the owner can bring in the Daily Tracker history.',
   localNoSend: 'Sending works on the live site, where you sign in with Microsoft.',
@@ -129,6 +132,39 @@ export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin
 export function checkRemove(person: Person): void {
   if (person.email === OWNER) fail(MSG.ownerRemove);
   if (person.hasHistory) fail(MSG.history);
+}
+
+export const PROJECT_DESCRIPTION_MAX = 300;
+export const LINKS_MAX = 5;
+
+/** An http(s) web address of up to 500 characters: the only kind shown as a link. */
+export function isWebAddress(url: string): boolean {
+  return url.length <= 500 && /^https?:\/\/[^\s/]+/i.test(url);
+}
+
+export function checkProjectDescription(d: string | null): string | null {
+  const n = (d ?? '').trim();
+  if (n.length > PROJECT_DESCRIPTION_MAX) fail(MSG.projectDescription);
+  return n || null;
+}
+
+export function checkLinks(links: ProjectLink[]): ProjectLink[] {
+  if (!Array.isArray(links)) fail(MSG.link);
+  if (links.length > LINKS_MAX) fail(MSG.links);
+  return links.map((l) => {
+    const label = String(l?.label ?? '').trim();
+    const url = String(l?.url ?? '').trim();
+    if (!label || label.length > 40 || !isWebAddress(url)) fail(MSG.link);
+    return { label, url };
+  });
+}
+
+/** Fills a project's empty description and links from the Daily Tracker's "about" and "link". */
+export function fillFromTracker(p: Project, about: string | undefined, link: string | undefined): void {
+  if (!p.description && about?.trim()) p.description = about.trim().slice(0, PROJECT_DESCRIPTION_MAX);
+  const url = link?.trim() ?? '';
+  const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] ?? '';
+  if (p.links.length === 0 && host && isWebAddress(url)) p.links = [{ label: host.slice(0, 40), url }];
 }
 
 export function cleanProjectName(name: string): string {

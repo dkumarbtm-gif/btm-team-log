@@ -12,7 +12,7 @@ export async function syncTracker(store: Store, today: string): Promise<{ added:
   }
   if (!res.ok) throw new Error(`Couldn’t read the Daily Tracker (${res.status}). Try again in a moment.`);
   const data = parseTracker(await res.text());
-  const projects = data.projects.map((p, i) => ({ id: p.id, name: String(p.name).slice(0, 40), active: true, order: i + 1 }));
+  const projects = data.projects.map((p, i) => ({ id: p.id, name: String(p.name).slice(0, 40), active: true, order: i + 1, about: p.about, link: p.link }));
   return store.importHistory({ projects, lines: trackerLines(data, today) });
 }
 

@@ -248,6 +248,11 @@ describe('departments, personal projects and details (Supabase store)', () => {
     expect((await seen<Item[]>((cb) => meera.watchDays({ from: '2026-12-14', to: '2026-12-20' }, cb), (v) => v[0]?.details === 'Sections: events, wins, joiners.'))[0].details)
       .toBe('Sections: events, wins, joiners.');
 
+    await meera.updateProject(id, { description: 'Monthly newsletter', links: [{ label: 'Drafts', url: 'https://example.com/drafts' }] });
+    expect((await seen<Project[]>((cb) => meera.watchProjects(cb), (v) => v[0]?.description === 'Monthly newsletter'))[0])
+      .toMatchObject({ description: 'Monthly newsletter', links: [{ label: 'Drafts', url: 'https://example.com/drafts' }] });
+    await expect(meera.updateProject(id, { links: [{ label: 'Run', url: 'javascript:alert(1)' }] })).rejects.toThrow(/web address/);
+
     const karan = (await open(KARAN)).store;
     expect((await seen<Project[]>((cb) => karan.watchProjects(cb), (v) => v.length === 1))[0].name).toBe('Newsletter');
     const karans = await karan.addProject('Leads');

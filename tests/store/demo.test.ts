@@ -387,6 +387,34 @@ describe('departments, personal projects and details (local store)', () => {
     expect(projects().every((p) => p.owner === NEHA)).toBe(true);
   });
 
+  it('a project’s owner sets its description and links; unsafe addresses are refused', async () => {
+    s.viewAs(MEMBER);
+    const id = await s.addProject('Finance');
+    expect(projects().find((p) => p.id === id)).toMatchObject({ description: null, links: [] });
+    await s.updateProject(id, { description: '  Budget work  ', links: [{ label: ' Sheet ', url: ' https://example.com/sheet ' }] });
+    expect(projects().find((p) => p.id === id)).toMatchObject({ description: 'Budget work', links: [{ label: 'Sheet', url: 'https://example.com/sheet' }] });
+    await expect(s.updateProject(id, { links: [{ label: 'Run', url: 'javascript:alert(1)' }] })).rejects.toThrow(/web address/);
+    await expect(s.updateProject(id, { links: Array.from({ length: 6 }, (_, i) => ({ label: `L${i}`, url: 'https://example.com' })) })).rejects.toThrow('Up to 5 links per project.');
+    await expect(s.updateProject(id, { description: 'x'.repeat(301) })).rejects.toThrow('Keep the description to 300 characters.');
+    await s.updateProject(id, { description: '   ' });
+    expect(projects().find((p) => p.id === id)?.description).toBeNull();
+    s.viewAs(NEHA);
+    await expect(s.updateProject(id, { description: 'Not mine' })).rejects.toThrow('That project isn’t on this person’s list.');
+  });
+
+  it('the Daily Tracker import fills empty project details, never overwriting', async () => {
+    s.viewAs(OWNER);
+    const mine = projects().filter((p) => p.owner === OWNER);
+    const films = mine.find((p) => p.name === 'Films')!;
+    await s.updateProject(films.id, { description: 'My words' });
+    await s.importHistory({ projects: [
+      { id: 'trk-films', name: 'films', active: true, order: 1, about: 'Tracker words', link: 'https://films.example.com/x' },
+      { id: 'trk-it', name: 'IT setup', active: true, order: 2, about: 'Computer setup', link: 'javascript:alert(1)' },
+    ], lines: [] });
+    expect(projects().find((p) => p.id === films.id)).toMatchObject({ description: 'My words', links: [{ label: 'films.example.com', url: 'https://films.example.com/x' }] });
+    expect(projects().find((p) => p.owner === OWNER && p.name === 'IT setup')).toMatchObject({ description: 'Computer setup', links: [] });
+  });
+
   it('a line uses only its owner’s projects, and carries details', async () => {
     s.viewAs(NEHA);
     const nehas = await s.addProject('Payroll');
