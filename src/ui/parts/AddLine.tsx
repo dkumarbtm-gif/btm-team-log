@@ -68,7 +68,7 @@ export function AddLine({ day: fixedDay, days, projects }: { day?: string; days?
             value={details} onInput={(e) => setDetails((e.target as HTMLTextAreaElement).value)} />
         : <button type="button" class="link-btn add-details-toggle" onClick={() => setWithDetails(true)}>Add details</button>}
       {error ? <p class="form-error" role="alert">{error}</p>
-        : <p class="add-hint">One short line about the task you’re working on for BTM, not the details. Press Enter to log it.</p>}
+        : <p class="add-hint">One short line about the task you’re working on for BTM; put anything longer in Details. Press Enter to log it.</p>}
     </form>
   );
 }
