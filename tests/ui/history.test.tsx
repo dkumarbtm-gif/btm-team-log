@@ -29,7 +29,7 @@ describe('monthly history', () => {
 
   it('lists months back to a week before the person was added, and says when one is empty', async () => {
     renderApp(OWNER, '#/person/member1%40btm-financial.com');
-    const months = within(history()).getAllByRole('button').map((b) => b.textContent);
+    const months = within(history()).getAllByRole('button').filter((b) => b.classList.contains('month-head')).map((b) => b.textContent);
     expect(months).toEqual(['December 2026', 'November 2026', 'October 2026', 'September 2026']);
     fireEvent.click(monthButton('September 2026'));
     expect(await within(history()).findByText('Nothing logged this month')).toBeTruthy();

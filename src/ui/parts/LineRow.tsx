@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
-import { canManageAssigned, isAssigned } from '../../lib/collab';
+import { canComment, canManageAssigned, isAssigned } from '../../lib/collab';
 import { daysBetween, formatDay } from '../../lib/dates';
 import { canChangeStatus, canDelete, canEditFully, daysOpen, isOpen, isOverdue, type Status } from '../../lib/items';
 import type { Item, Project } from '../../store/types';
 import { plural, projectLabel, useSession, useStore } from '../context';
+import { Comments } from './Comments';
 import { ProjectSelect } from './ProjectSelect';
 import { StatusChip } from './StatusChip';
 import { StatusSelect } from './StatusSelect';
@@ -21,6 +22,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
   const store = useStore();
   const { access, team } = useSession();
   const [editing, setEditing] = useState(false);
+  const [talking, setTalking] = useState(false);
   const [error, setError] = useState('');
   const run = async (fn: () => Promise<void>) => {
     setError('');
@@ -35,6 +37,8 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
   const own = editable && item.owner === access.email;
   const manage = !own && canManageAssigned(access, team, item);
   const mode: EditMode = own ? (assigned ? 'status' : 'own') : 'manage';
+  // Directors only read: no Comment button on a line nobody has commented on yet.
+  const talk = item.commentCount > 0 || canComment(access, team, item.owner);
 
   if (editing) return <li class="line"><EditLine item={item} today={today} projects={projects} mode={mode} onDone={() => setEditing(false)} /></li>;
 
@@ -51,6 +55,11 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
           {open && item.target && (overdue
             ? <span class="line-late">Was due {formatDay(item.target)} ({plural(daysBetween(item.target, today), 'day')} late)</span>
             : <span>Due {formatDay(item.target)}</span>)}
+          {talk && (
+            <button class="link-btn" aria-expanded={talking} onClick={() => setTalking(!talking)}>
+              {item.commentCount ? plural(item.commentCount, 'comment') : 'Comment'}
+            </button>
+          )}
         </div>
         {error && <p class="form-error" role="alert">{error}</p>}
       </div>
@@ -76,6 +85,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
           </div>
         )}
       </div>
+      {talking && <div class="line-comments"><Comments item={item} /></div>}
     </li>
   );
 }

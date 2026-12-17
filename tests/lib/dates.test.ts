@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, daysBetween, formatDay, formatMonth, inWindow, istToday, isWeekday, monthDays, monthStart, weekDays, weekStart } from '../../src/lib/dates';
+import { addDays, addMonths, daysBetween, formatDay, formatMoment, formatMonth, inWindow, istToday, isWeekday, monthDays, monthStart, weekDays, weekStart } from '../../src/lib/dates';
 
 describe('India-time dates', () => {
   it('uses the India date even when the device is on US Pacific time', () => {
@@ -43,5 +43,14 @@ describe('India-time dates', () => {
     expect(isWeekday('2026-12-18')).toBe(true);
     expect(isWeekday('2026-12-19')).toBe(false);
     expect(isWeekday('2026-12-20')).toBe(false);
+  });
+});
+
+describe('formatMoment', () => {
+  it('gives the India date and 12-hour time', () => {
+    expect(formatMoment(Date.parse('2026-12-18T06:00:00Z'))).toBe('Fri 18 Dec, 11:30 am');
+    expect(formatMoment(Date.parse('2026-12-17T18:31:00Z'))).toBe('Fri 18 Dec, 12:01 am');
+    expect(formatMoment(Date.parse('2026-12-18T07:15:00Z'))).toBe('Fri 18 Dec, 12:45 pm');
+    expect(formatMoment(Date.parse('2026-12-18T15:05:00Z'))).toBe('Fri 18 Dec, 8:35 pm');
   });
 });

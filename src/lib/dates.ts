@@ -44,6 +44,14 @@ export function formatDay(day: string): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
+/** A moment in India time, for example "Fri 18 Dec, 11:30 am". */
+export function formatMoment(ms: number): string {
+  const ist = new Date(ms + 330 * 60_000);
+  const h = ist.getUTCHours();
+  const mm = String(ist.getUTCMinutes()).padStart(2, '0');
+  return `${formatDay(ist.toISOString().slice(0, 10))}, ${h % 12 || 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 /** The edit window: today and the 6 days before it. */
 export const WINDOW_DAYS = 7;
 
