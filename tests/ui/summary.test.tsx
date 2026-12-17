@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { summarize } from '../../src/lib/summary';
 import { monthDays, weekDays } from '../../src/lib/dates';
 import type { Item, Store } from '../../src/store/types';
-import { MEMBER, renderApp } from './helpers';
+import { DIRECTOR, MEMBER, renderApp } from './helpers';
 import { OWNER } from '../../src/lib/access';
 
 afterEach(cleanup);
@@ -91,5 +91,33 @@ describe('a person\'s page', () => {
     renderApp(MEMBER);
     const me = screen.getByRole('group', { name: 'Me' });
     expect(within(me).getAllByRole('link')[0].textContent).toBe('My summary');
+  });
+});
+
+describe('the right-hand column', () => {
+  it('holds the profile and the person’s active projects with their description and links', async () => {
+    const { store } = renderApp(MEMBER, '#/summary');
+    await act(async () => {
+      await store.updateProject('p1-member1', { description: 'Sales app for bank leads', links: [{ label: 'Live site', url: 'https://growth.example.com' }] });
+      await store.updateProject('p8-member1', { active: false });
+    });
+    const side = screen.getByRole('complementary', { name: 'About Meera Iyer' });
+    expect(within(side).getByRole('region', { name: 'Profile' })).toBeTruthy();
+    const card = within(side).getByRole('region', { name: 'Projects' });
+    expect(within(card).getByText('Sales app for bank leads')).toBeTruthy();
+    const link = within(card).getByRole('link', { name: 'Live site' });
+    expect(link.getAttribute('href')).toBe('https://growth.example.com');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    expect(within(card).queryByText('Films')).toBeNull(); // retired
+    // On the right: after the board in the page.
+    const board = document.querySelector('.board')!;
+    expect(board.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(board as HTMLElement).queryByRole('region', { name: 'Profile' })).toBeNull();
+  });
+
+  it('shows the same on someone else’s page', () => {
+    renderApp(DIRECTOR, '#/person/member1%40btm-financial.com');
+    const side = screen.getByRole('complementary', { name: 'About Meera Iyer' });
+    expect(within(within(side).getByRole('region', { name: 'Projects' })).getByText('Growth Desk')).toBeTruthy();
   });
 });

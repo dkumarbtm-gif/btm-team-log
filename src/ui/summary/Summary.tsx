@@ -1,3 +1,4 @@
+import { ProjectAbout } from '../parts/ProjectLinks';
 import { useState } from 'preact/hooks';
 import { OWNER } from '../../lib/access';
 import { addMonths, daysBetween, formatDay, formatMonth, monthDays, monthStart, weekDays } from '../../lib/dates';
@@ -52,8 +53,8 @@ export function Summary({ email }: { email: string }) {
             : <MonthSwitcher anchor={days[0]} setAnchor={setAnchor} today={today} />}
         </div>
       </div>
+      <div class="summary-layout">
       <div class="board">
-        <ProfileCard person={person} leads={leads} />
         <Numbers s={s} word={word} />
         <NoteSection wide title={`Done ${word}`} empty="Nothing done" colour="done" items={s.done} projects={projects} meta={(i) => i.doneDate ? formatDay(i.doneDate) : ''} />
         <NoteSection title="In progress" empty="Nothing in progress" colour="progress" items={s.progress} projects={projects} meta={(i) => `Open ${plural(daysBetween(i.date, today), 'day')}`} />
@@ -72,7 +73,26 @@ export function Summary({ email }: { email: string }) {
           )}
         </section>
       </div>
+      <aside class="summary-side" aria-label={`About ${person.name}`}>
+        <ProfileCard person={person} leads={leads} />
+        <ProjectsCard projects={projects.filter((p) => p.owner === person.email && p.active).sort((a, b) => a.order - b.order)} />
+      </aside>
+      </div>
     </div>
+  );
+}
+
+/** The person's active projects, with what each is and its links. */
+function ProjectsCard({ projects }: { projects: Project[] }) {
+  return (
+    <section class="board-box side-projects" aria-label="Projects">
+      <h2 class="board-title">Projects</h2>
+      {projects.length === 0 ? <p class="board-empty">No projects yet</p> : (
+        <ul class="side-project-list">
+          {projects.map((p) => <li key={p.id}><strong>{p.name}</strong><ProjectAbout project={p} /></li>)}
+        </ul>
+      )}
+    </section>
   );
 }
 
