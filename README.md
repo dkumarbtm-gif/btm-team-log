@@ -99,8 +99,10 @@ profile.
 On **My summary**, **Bring in my Daily Tracker history** reads your public Daily Tracker
 (https://dkumarbtm-gif.github.io/btm-daily-tracker/) and adds its days as your lines on their dates
 (as work done that day), its "Up next" items as your open lines today, and its projects to the project
-list. Run it again any time to add new days; nothing is brought in twice. Only you can do this, and
-only you can have lines older than 7 days or up to 250 characters long.
+list. After that it keeps itself up to date: once a day, when you open the app, new tracker days come
+in by themselves (your tracker updates at midnight India time), and you get a short note saying what
+came in. The button is still there to run it by hand. Nothing is brought in twice. Only you can do this,
+and only you can have tasks older than 7 days or up to 250 characters long.
 
 ### The pages
 
@@ -257,7 +259,7 @@ public website. (The automated tests use their own made-up sample team.)
 ## Tests
 
 - `npm test`: the date, line, summary, tracker, email and access rules, the local store and every screen
-  (156 tests).
+  (158 tests).
 - `npm run test:rules`: the database rules and the Firebase connection, against Google's local Firebase
   emulators (51 tests). It needs Java 21, already downloaded to `~/.local/temurin-21-jre`:
 

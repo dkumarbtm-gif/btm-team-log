@@ -28,7 +28,7 @@ describe('when live data fails to load', () => {
     window.location.hash = '#/today';
     const store = createDemoStore({ now: NOW, storage: null, seed: demoData });
     store.viewAs(MEMBER);
-    render(<App store={failingOpen(store)} appUrl="" />);
+    render(<App store={failingOpen(store)} appUrl="" autoTracker={false} />);
     expect((await screen.findByRole('alert')).textContent).toContain('couldn’t load');
     expect(screen.queryByText('Nothing open. Nice.')).toBeNull();
   });

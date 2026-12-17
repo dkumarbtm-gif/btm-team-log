@@ -12,6 +12,6 @@ export function renderApp(email: string, hash = '#/today') {
   window.location.hash = hash;
   const store = createDemoStore({ now: NOW, storage: null, seed: demoData });
   store.viewAs(email);
-  const view = render(<App store={store} appUrl="https://dkumarbtm-gif.github.io/btm-team-log/" />);
+  const view = render(<App store={store} appUrl="https://dkumarbtm-gif.github.io/btm-team-log/" autoTracker={false} />);
   return { store, ...view };
 }

@@ -14,7 +14,7 @@ describe('a page left open past midnight in India', () => {
     const store = createDemoStore({ now: () => clock, storage: null, seed: demoData });
     store.viewAs('member3@btm-financial.com');
     window.location.hash = '#/today';
-    render(<App store={store} appUrl="" />);
+    render(<App store={store} appUrl="" autoTracker={false} />);
     expect(screen.getByText('Fri 18 Dec · India time')).toBeTruthy();
 
     clock = new Date('2026-12-18T18:40:00Z'); // 00:10 India time, Sat 19 Dec

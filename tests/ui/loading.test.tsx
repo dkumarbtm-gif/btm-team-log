@@ -31,7 +31,7 @@ function renderSlow(hash: string) {
   window.location.hash = hash;
   const store = createDemoStore({ now: NOW, storage: null, seed: demoData });
   store.viewAs(DIRECTOR);
-  render(<App store={slow(store)} appUrl="" />);
+  render(<App store={slow(store)} appUrl="" autoTracker={false} />);
 }
 
 describe('while live data is on its way', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
-import { parseTracker, TRACKER_URL, trackerLines } from '../../lib/tracker';
-import { plural, useStore, useToday } from '../context';
+import { useStore, useToday } from '../context';
+import { syncMessage, syncTracker } from './tracker-sync';
 
 /** Owner only: bring in (or top up) the Daily Tracker history as their own lines. */
 export function ImportTracker() {
@@ -15,16 +15,9 @@ export function ImportTracker() {
     setMessage('');
     setError('');
     try {
-      const res = await fetch(TRACKER_URL, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`Couldn’t read the Daily Tracker (${res.status}). Try again in a moment.`);
-      const data = parseTracker(await res.text());
-      const projects = data.projects.map((p, i) => ({ id: p.id, name: String(p.name).slice(0, 40), active: true, order: i + 1 }));
-      const { added, closed } = await store.importHistory({ projects, lines: trackerLines(data, today) });
-      const done = closed ? ` Marked ${plural(closed, 'Up next item')} done that left your tracker’s Up next.` : '';
-      setMessage(added ? `Brought in ${plural(added, 'line')} from your Daily Tracker.${done}` : `Nothing new: everything in your Daily Tracker is already here.${done}`);
+      setMessage(syncMessage(await syncTracker(store, today)));
     } catch (e) {
-      const m = (e as Error).message;
-      setError(/fetch|network/i.test(m) ? 'Couldn’t reach the Daily Tracker. Check your internet connection and try again.' : m);
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -35,7 +28,7 @@ export function ImportTracker() {
       <div>
         <h2 class="person-name" style={{ fontSize: '14px' }}>Your Daily Tracker</h2>
         <p class="muted small" style={{ margin: '4px 0 0' }}>
-          Brings your tracker’s days in as your lines, on their dates, with the tracker’s projects. Run it again any time to add new days; nothing is brought in twice.
+          Your tracker’s days come in as your tasks, on their dates, with its projects. This also happens by itself once a day when you open the app; nothing is brought in twice.
         </p>
         {message && <p class="small" role="status" style={{ margin: '6px 0 0', color: '#15803d' }}>{message}</p>}
         {error && <p class="form-error" role="alert">{error}</p>}

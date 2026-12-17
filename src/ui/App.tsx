@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Person, Session, Store } from '../store/types';
 import { OWNER } from '../lib/access';
-import { AppUrlContext, SessionContext, StoreContext } from './context';
+import { AppUrlContext, SessionContext, StoreContext, useStore, useToday } from './context';
+import { claimDailyRun, syncMessage, syncTracker } from './summary/tracker-sync';
 import { Loading, Out, SignIn } from './Gate';
 import { Nav } from './Nav';
 import { useRoute, type Route } from './route';
@@ -26,7 +27,8 @@ function allowedRoute(route: Route, s: InSession): Route {
   return route;
 }
 
-export function App({ store, appUrl }: { store: DemoStore; appUrl: string }) {
+/** `autoTracker`: bring in new Daily Tracker days by itself when the owner opens the app (off in tests). */
+export function App({ store, appUrl, autoTracker = true }: { store: DemoStore; appUrl: string; autoTracker?: boolean }) {
   const [session, setSession] = useState<Session>({ status: 'loading' });
   const [loadError, setLoadError] = useState('');
   useEffect(() => store.onSession(setSession), [store]);
@@ -43,7 +45,7 @@ export function App({ store, appUrl }: { store: DemoStore; appUrl: string }) {
         {session.status === 'out' && <Out reason={session.reason} email={session.email} onSignOut={() => void store.signOut()} />}
         {session.status === 'in' && (
           <SessionContext.Provider value={session}>
-            <Shell route={allowedRoute(route, session)} />
+            <Shell route={allowedRoute(route, session)} autoTracker={autoTracker && session.access.isOwner} />
           </SessionContext.Provider>
         )}
       </AppUrlContext.Provider>
@@ -51,11 +53,12 @@ export function App({ store, appUrl }: { store: DemoStore; appUrl: string }) {
   );
 }
 
-function Shell({ route }: { route: Route }) {
+function Shell({ route, autoTracker }: { route: Route; autoTracker: boolean }) {
   return (
     <div class="shell">
       <Nav current={route.name} />
       <main class="main" key={route.name === 'person' ? `person-${route.email}` : route.name}>
+        {autoTracker && <TrackerAutoSync />}
         {screenFor(route)}
       </main>
     </div>
@@ -80,6 +83,25 @@ function DemoBanner({ store, session }: { store: DemoStore; session: Session }) 
           </select>
         </label>
       )}
+    </div>
+  );
+}
+
+/** Owner only: once a day, quietly bring in new Daily Tracker days, and say so if anything came in. */
+function TrackerAutoSync() {
+  const store = useStore();
+  const today = useToday();
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    if (!claimDailyRun(today)) return;
+    syncTracker(store, today)
+      .then((r) => { if (r.added || r.closed) setNote(syncMessage(r)); })
+      .catch((e) => console.warn('Daily Tracker sync', e));
+  }, [store, today]);
+  if (!note) return null;
+  return (
+    <div class="sync-note" role="status">
+      {note} <button class="btn-link" onClick={() => setNote('')}>Dismiss</button>
     </div>
   );
 }
