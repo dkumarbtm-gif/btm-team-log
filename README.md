@@ -30,10 +30,10 @@ Everyone is a **member**. **Admin** and **Director** are extras on top, and one 
 
 | Role | Can do |
 |---|---|
-| Member | Write, change and delete their own lines. See only their own log. Update the status of tasks given to them, and comment on their own lines. |
-| Team leader | Everything a member can, plus see their own team's logs and summaries (a **My team** section: Team today, Team week, Overdue, and each team member's page). Assign their team tasks, comment on their team's lines, and change or withdraw an open task given to someone on their team. Anyone chosen as someone's team leader is one. |
-| Director | Everything a member can, plus see everyone's log (Team today, Team week, Overdue, each person's page) and read every comment. Comments only on their own lines, and doesn't assign tasks. |
-| Admin | Everything a Director can, plus assign tasks to anyone, comment on anyone's line, change or withdraw open tasks, add people, send invites, switch people off, make people admin or Director, and keep the project list. Can't change anyone's own lines. |
+| Member | Write, change and delete their own lines, with their own projects and details. See only their own log. Update the status of tasks given to them, and comment on their own lines. |
+| Team leader | Everything a member can, plus see their own team's logs and summaries (a **My team** section: Dashboard, Team today, Team week, Overdue, and each team member's page). Assign their team tasks, comment on their team's lines, and change or withdraw an open task given to someone on their team. Anyone chosen as someone's team leader is one. |
+| Director | Everything a member can, plus see everyone's log (Dashboard, Team today, Team week, Overdue, each person's page) and read every comment. Comments only on their own lines, and doesn't assign tasks. |
+| Admin | Everything a Director can, plus assign tasks to anyone, comment on anyone's line, change or withdraw open tasks, add people (with their department and team leader), send invites, switch people off, and make people admin or Director. Can't change anyone's own lines. |
 | Owner | dkumar@btm-financial.com. Always an admin, and can't be switched off, demoted or removed. |
 
 ## Signing in
@@ -44,9 +44,11 @@ brings you straight back, signed in. There's no separate password for this app.
 
 ## For admins
 
-- **Add someone:** People → type their name and their BTM email (the address they sign in to Microsoft
-  with) → **Add person**. Adding someone sends nothing. As the owner, you can tick **Admin** or
-  **Director** right there; people added by other admins start as members.
+- **Add someone:** People → their name, their BTM email (the address they sign in to Microsoft with),
+  their **Department** (pick one already used, or type a new name) and their **Team leader** (anyone
+  switched on who has signed in) → **Add person**. Adding someone sends nothing. As the owner, you can
+  tick **Admin** or **Director** right there; people added by other admins start as members. Each row on
+  People shows the department, and you can change it there.
 - **Preview the invite and test it:** **Preview the invite email** (top of People) shows the branded
   email addressed to you. **Send a test to me** sends it to your own inbox, marked [Test], so you can see
   it in Outlook before inviting anyone. The same button is in every invite.
@@ -68,14 +70,16 @@ brings you straight back, signed in. There's no separate password for this app.
   Directors, admins and their team leader, marked "Off". Tick it again to switch them back on.
 - **Remove someone:** only for people added by mistake who have never logged anything (**Remove**
   appears only for them). Anyone with history is switched off instead, so nothing is lost.
-- **Projects:** the Projects page holds the list people pick from when they add a line. Add, rename,
-  retire or bring back a project. Retired projects stay on old lines.
 
 ## How the log works
 
 - **One line each:** 3 to 120 characters, BTM work only. Say what you're working on, not the details.
 - **Status:** Done, In progress, Planned or Waiting. New lines start as Done.
-- **Project:** optional, from the admins' list, or "Other".
+- **Project:** optional, and your own: pick one of your projects or type a new name, which joins your list.
+  **My projects** (under Me) lets you rename, retire or bring them back. Retired projects stay on old
+  lines. Anyone who can see your lines sees their project names.
+- **Details:** optional, under the line: **Add details** in Log task (up to 1,000 characters, several
+  lines). A **Details** link on the line opens them, for everyone who can see the line.
 - **Target date:** optional, for lines that aren't done. A line that isn't done and is past its target
   date is **overdue**.
 - **India time:** every date is the India date. A new day starts at midnight India time for everyone.
@@ -132,13 +136,19 @@ and only you can have tasks older than 7 days or up to 250 characters long.
   next (tasks with a target date).
 - **My week:** your week, Monday to Sunday, with its own **Log task** box and a day picker for the days
   that can still be filled in (the last 7).
+- **Dashboard** (Directors and admins see everyone; team leaders see their team): today's numbers (on
+  the team, logged today, not logged yet, with overdue work), department chips to narrow it down, and a
+  card per person with their department, today's state, what they've done today and this week's days
+  logged. Click a card to open the person.
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
-- **One person:** their summary board, then their **History** by month (this month open; each finished
-  month folded into one line you click to open).
+- **One person:** a strip of round photos of the other people in their department whom you can see
+  (click one to jump to them), their summary board, then their **History** by month (this month open;
+  each finished month folded into one line you click to open).
 - **Overdue:** every overdue line across the team, oldest first. Switched-off people are left out.
-- **People** and **Projects:** admins only.
+- **My projects:** everyone's own project list.
+- **People:** admins only.
 
 ## One-time setup (Deepak)
 
@@ -158,9 +168,10 @@ holiday), open the project in Supabase and click **Restore**; nothing is lost.
 
 ### 2. Build the database
 
-Run `supabase/migrations/20261217000000_team_log.sql` once: Supabase → **SQL Editor** → paste the file
-→ **Run** (or have Claude apply it through the Supabase connector). It creates the tables, the reading
-rules and the functions every change goes through. Later migration files, if any, are run the same way.
+Run the files in `supabase/migrations/` once each, oldest first: Supabase → **SQL Editor** → paste the
+file → **Run** (or have Claude apply them through the Supabase connector). They create the tables, the
+reading rules and the functions every change goes through. A new migration file is run the same way when
+it arrives; each one only adds to the ones before.
 Afterwards, **Advisors → Security** should raise nothing about the tables' row-level security. It may
 list the database functions that signed-in people can call: that's by design, since every change goes
 through them and each one checks who is asking.
@@ -249,7 +260,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (238 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (275 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.
@@ -280,6 +291,12 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
   lime capsules with stacked fine lines on black). The side menu and the summary's profile card use our
   own drawing in that style (`public/brand/tubes.svg`), not the picture; the light app carries the same
   lime green and capsule shapes (rounded buttons and controls).
+
+- Dashboard: https://in.pinterest.com/pin/1125055550701425432/ (chosen by Deepak: a workforce dashboard
+  with headline counts, filter chips, person cards with status dots and lime highlights) and
+  https://in.pinterest.com/pin/991495674222979859/ (member cards with a progress bar).
+- Department strip: https://in.pinterest.com/pin/220043131792638566/ (chosen by Deepak: a person's page with
+  a row of round teammate photos, names and titles).
 
 Only the layout, type and colour system were taken from these pins; no words, names, photos or logos.
 
