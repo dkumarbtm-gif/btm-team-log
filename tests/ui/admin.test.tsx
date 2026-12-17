@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/preact';
 import { OWNER } from '../../src/lib/access';
 import { DIRECTOR, renderApp } from './helpers';
 
@@ -116,5 +116,39 @@ describe('Projects', () => {
     fireEvent.input(screen.getByRole('textbox', { name: 'New project' }), { target: { value: 'Client onboarding' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add project' }));
     expect(await screen.findByRole('row', { name: /Client onboarding/ })).toBeTruthy();
+  });
+});
+
+describe('People: department and team leader', () => {
+  const addForm = () => screen.getByRole('button', { name: 'Add person' }).closest('form') as HTMLElement;
+
+  it('adds a person with a department and a team leader in one go', async () => {
+    const { store } = renderApp(OWNER, '#/people');
+    const form = addForm();
+    fireEvent.input(within(form).getByRole('textbox', { name: 'Name' }), { target: { value: 'Sam Roy' } });
+    fireEvent.input(within(form).getByRole('textbox', { name: 'Email' }), { target: { value: 'sam@btm-financial.com' } });
+    fireEvent.input(within(form).getByRole('combobox', { name: 'Department' }), { target: { value: 'Sales' } });
+    fireEvent.change(within(form).getByRole('combobox', { name: 'Team leader' }), { target: { value: 'member2@btm-financial.com' } });
+    await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Add person' })); });
+    expect(store.listPeople().find((p) => p.email === 'sam@btm-financial.com')).toMatchObject({ department: 'Sales', lead: 'member2@btm-financial.com', leadName: 'Karan Shah' });
+    expect((screen.getByRole('combobox', { name: 'Department: Sam Roy' }) as HTMLInputElement).value).toBe('Sales');
+  });
+
+  it('suggests departments already in use, and offers only people who have signed in as leaders', () => {
+    renderApp(OWNER, '#/people');
+    const form = addForm();
+    const list = document.getElementById((within(form).getByRole('combobox', { name: 'Department' }) as HTMLInputElement).getAttribute('list')!)!;
+    expect([...list.querySelectorAll('option')].map((o) => o.getAttribute('value'))).toEqual(['Sales']);
+    const leaders = [...(within(form).getByRole('combobox', { name: 'Team leader' }) as HTMLSelectElement).options].map((o) => o.textContent);
+    expect(leaders).toContain('Karan Shah');
+    expect(leaders).not.toContain('Neha Gupta'); // never signed in
+  });
+
+  it('changes someone’s department from their row', async () => {
+    const { store } = renderApp(OWNER, '#/people');
+    const field = screen.getByRole('combobox', { name: 'Department: Meera Iyer' });
+    fireEvent.input(field, { target: { value: 'Operations' } });
+    await act(async () => { fireEvent.change(field, { target: { value: 'Operations' } }); });
+    expect(store.listPeople().find((p) => p.email === 'member1@btm-financial.com')?.department).toBe('Operations');
   });
 });

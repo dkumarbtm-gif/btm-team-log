@@ -387,3 +387,6 @@ button, input, select { font: inherit; color: inherit; }
 .inbox-line { font-weight: 600; overflow-wrap: anywhere; }
 .inbox-quote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--neon-deep); background: var(--line-soft); border-radius: 0 8px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inbox-entry .link-btn { justify-self: start; }
+
+/* Departments on People */
+.field-dept { min-width: 130px; max-width: 170px; }

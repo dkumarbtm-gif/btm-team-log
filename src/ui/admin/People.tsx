@@ -26,6 +26,7 @@ export function People() {
     try { await fn(); } catch (e) { setError((e as Error).message); }
   };
   const sorted = [...people].sort((a, b) => Number(b.active) - Number(a.active) || byName(a, b));
+  const departments = departmentsOf(people);
 
   return (
     <>
@@ -36,12 +37,13 @@ export function People() {
         </div>
         <button class="btn" onClick={() => setPreviewing(true)}>Preview the invite email</button>
       </div>
-      <AddPerson byOwner={owner0} />
+      <AddPerson byOwner={owner0} people={people} departments={departments} />
+      <DepartmentList departments={departments} />
       {error && <p class="form-error" role="alert">{error}</p>}
       {!peopleOrNull ? <div style={{ marginTop: '16px' }}><LoadingCard /></div> : <div class="card grid-wrap" style={{ marginTop: '16px' }}>
         <table class="table table-people">
           <thead>
-            <tr><th>Name</th><th>Email</th><th>Team leader</th><th>Admin</th><th>Director</th><th>On</th><th>Last sign-in</th><th>Invite</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr><th>Name</th><th>Email</th><th>Department</th><th>Team leader</th><th>Admin</th><th>Director</th><th>On</th><th>Last sign-in</th><th>Invite</th><th><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {sorted.map((p) => {
@@ -50,6 +52,7 @@ export function People() {
                 <tr key={p.email}>
                   <td class="nowrap"><a class="people-name" href={href({ name: 'person', email: p.email })}><Avatar person={p} size={28} /><strong>{p.name}</strong></a>{owner && <span class="role" style={{ marginLeft: '8px' }}>Owner</span>}</td>
                   <td class="muted nowrap">{p.email}</td>
+                  <td><DepartmentCell person={p} onSave={(department) => run(() => store.updatePerson(p.email, { department }))} /></td>
                   <td><LeaderPicker person={p} people={people} onChange={(lead) => run(() => store.updatePerson(p.email, { lead }))} /></td>
                   <td><Toggle label={`Admin: ${p.name}`} checked={p.admin || owner} disabled={owner || (!p.admin && !p.lastSignInAt && !owner0)} hint={!p.lastSignInAt && !owner && !owner0 ? notYet : undefined} onChange={(v) => run(() => store.updatePerson(p.email, { admin: v }))} /></td>
                   <td><Toggle label={`Director: ${p.name}`} checked={p.director} disabled={!p.director && !p.lastSignInAt && !owner0} hint={!p.lastSignInAt && !owner0 ? notYet : undefined} onChange={(v) => run(() => store.updatePerson(p.email, { director: v }))} /></td>
@@ -84,10 +87,36 @@ export function People() {
 }
 
 const notYet = 'Can be turned on after their first sign-in';
+const DEPARTMENTS_ID = 'departments-in-use';
+
+/** Departments people already have, A to Z. */
+export function departmentsOf(people: Person[]): string[] {
+  return [...new Set(people.map((p) => p.department).filter((d): d is string => !!d))].sort((a, b) => a.localeCompare(b));
+}
+
+/** Suggestions for every Department box on the page: type to pick one, or type a new name. */
+function DepartmentList({ departments }: { departments: string[] }) {
+  return <datalist id={DEPARTMENTS_ID}>{departments.map((d) => <option key={d} value={d} />)}</datalist>;
+}
+
+/** A person's department, saved when the box loses focus or Enter is pressed. */
+function DepartmentCell({ person, onSave }: { person: Person; onSave: (d: string | null) => void }) {
+  const [value, setValue] = useState(person.department ?? '');
+  const [seen, setSeen] = useState(person.department);
+  if (person.department !== seen) { setSeen(person.department); setValue(person.department ?? ''); }
+  return (
+    <input class="field field-dept" type="text" list={DEPARTMENTS_ID} aria-label={`Department: ${person.name}`} placeholder="—" maxLength={40}
+      value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)}
+      onChange={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (v !== (person.department ?? '')) onSave(v || null); }} />
+  );
+}
+
+/** People who can lead: switched on and signed in at least once. */
+const canLead = (people: Person[], except?: string) => people.filter((x) => x.email !== except && x.active && x.lastSignInAt !== null).sort(byName);
 
 /** One team leader per person: anyone switched on who has signed in, other than the person. */
 function LeaderPicker({ person, people, onChange }: { person: Person; people: Person[]; onChange: (lead: string | null) => void }) {
-  const eligible = people.filter((x) => x.email !== person.email && x.active && x.lastSignInAt !== null).sort(byName);
+  const eligible = canLead(people, person.email);
   const current = person.lead && !eligible.some((x) => x.email === person.lead) ? person.lead : null;
   return (
     <select class="field" aria-label={`Team leader: ${person.name}`} value={person.lead ?? ''}
@@ -108,10 +137,12 @@ function Toggle({ label, checked, disabled = false, hint, onChange }: { label: s
   );
 }
 
-function AddPerson({ byOwner }: { byOwner: boolean }) {
+function AddPerson({ byOwner, people }: { byOwner: boolean; people: Person[]; departments: string[] }) {
   const store = useStore();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState('');
+  const [lead, setLead] = useState('');
   const [admin, setAdmin] = useState(false);
   const [director, setDirector] = useState(false);
   const [error, setError] = useState('');
@@ -119,8 +150,8 @@ function AddPerson({ byOwner }: { byOwner: boolean }) {
     e.preventDefault();
     setError('');
     try {
-      await store.addPerson({ email, name, admin: byOwner && admin, director: byOwner && director });
-      setName(''); setEmail(''); setAdmin(false); setDirector(false);
+      await store.addPerson({ email, name, admin: byOwner && admin, director: byOwner && director, department: department || null, lead: lead || null });
+      setName(''); setEmail(''); setAdmin(false); setDirector(false); setDepartment(''); setLead('');
     } catch (err) {
       setError((err as Error).message);
     }
@@ -131,6 +162,12 @@ function AddPerson({ byOwner }: { byOwner: boolean }) {
         <input class="field" type="text" aria-label="Name" placeholder="Name" value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
         <input class="field" type="text" inputMode="email" aria-label="Email" placeholder="name@btm-financial.com" style={{ minWidth: '240px' }}
           value={email} onInput={(e) => setEmail((e.target as HTMLInputElement).value)} />
+        <input class="field" type="text" list={DEPARTMENTS_ID} aria-label="Department" placeholder="Department" maxLength={40}
+          value={department} onInput={(e) => setDepartment((e.target as HTMLInputElement).value)} />
+        <select class="field" aria-label="Team leader" value={lead} onChange={(e) => setLead((e.target as HTMLSelectElement).value)}>
+          <option value="">No team leader</option>
+          {canLead(people).map((x) => <option key={x.email} value={x.email}>{x.name}</option>)}
+        </select>
         {byOwner && <label class="toggle"><input type="checkbox" checked={admin} onChange={(e) => setAdmin((e.target as HTMLInputElement).checked)} />Admin</label>}
         {byOwner && <label class="toggle"><input type="checkbox" checked={director} onChange={(e) => setDirector((e.target as HTMLInputElement).checked)} />Director</label>}
         <button class="btn btn-primary" type="submit">Add person</button>
