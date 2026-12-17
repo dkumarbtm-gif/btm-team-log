@@ -76,8 +76,11 @@ brings you straight back, signed in. There's no separate password for this app.
 - **One line each:** 3 to 120 characters, BTM work only. Say what you're working on, not the details.
 - **Status:** Done, In progress, Planned or Waiting. New lines start as Done.
 - **Project:** optional, and your own: pick one of your projects or type a new name, which joins your list.
-  **My projects** (under Me) lets you rename, retire or bring them back. Retired projects stay on old
-  lines. Anyone who can see your lines sees their project names.
+  **My projects** (under Me) lets you rename, retire or bring them back, and under **Details** add a short
+  description (up to 300 characters) and up to 5 links (a label and an https:// address; they open in a
+  new tab). Retired projects stay on old lines. Anyone who can see your lines sees your projects' names,
+  descriptions and links. For the owner, the Daily Tracker import fills each project's description and
+  link where they're still empty; it never overwrites what you wrote.
 - **Details:** optional, under the line: **Add details** in Log task (up to 1,000 characters, several
   lines). A **Details** link on the line opens them, for everyone who can see the line.
 - **Target date:** optional, for lines that aren't done. A line that isn't done and is past its target
@@ -144,10 +147,11 @@ and only you can have tasks older than 7 days or up to 250 characters long.
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
 - **One person:** a strip of round photos of the other people in their department whom you can see
-  (click one to jump to them), their summary board, then their **History** by month (this month open;
+  (click one to jump to them), their summary board with their profile and their projects (descriptions
+  and links) in a column on the right, then their **History** by month (this month open;
   each finished month folded into one line you click to open).
 - **Overdue:** every overdue line across the team, oldest first. Switched-off people are left out.
-- **My projects:** everyone's own project list.
+- **My projects:** everyone's own project list, with descriptions and links.
 - **People:** admins only.
 
 ## One-time setup (Deepak)
@@ -260,7 +264,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (279 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (294 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.
@@ -298,7 +302,12 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
 - Department strip: https://in.pinterest.com/pin/220043131792638566/ (chosen by Deepak: a person's page with
   a row of round teammate photos, names and titles).
 
-Only the layout, type and colour system were taken from these pins; no words, names, photos or logos.
+- Side panel, invite email and the sign-in page's motion: Deepak's own reference image (green ribbons with
+  fine lines on cream), saved as `design-reference/deepak-ref-green-ribbons.webp`. The ribbons are our own
+  drawing (`tools/draw-ribbons.mjs` makes `public/brand/ribbons.svg` and the email band
+  `public/brand/email-ribbons.png`).
+
+Only the layout, type and colour system were taken from these references; no words, names, photos or logos.
 
 The **Assign a task** card, the comments under a line and the **Inbox** (added 17 Dec 2026) have no pin
 of their own: they reuse the system above (the activity feed's white cards and one-line items, the
