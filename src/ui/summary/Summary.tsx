@@ -83,6 +83,7 @@ function ProfileCard({ person, leads }: { person: Person; leads: number }) {
       <Avatar person={person} size={72} class="profile-avatar" />
       <p class="profile-name">{person.name}</p>
       {person.title && <p>{person.title}</p>}
+      {person.department && <p>{person.department}</p>}
       {roles.length > 0 && <p class="profile-roles">{roles.join(' · ')}</p>}
       <p>{person.leadName ? `Team leader: ${person.leadName}` : 'No team leader'}</p>
       {leads > 0 && <p>Leads {plural(leads, 'person').replace('persons', 'people')}</p>}

@@ -396,3 +396,37 @@ button, input, select { font: inherit; color: inherit; }
 .add-details { width: 100%; min-height: 64px; resize: vertical; margin-top: 8px; font: inherit; }
 .add-details-toggle { margin: 6px 0 0 2px; }
 .line-details { margin: 6px 0 0; padding: 8px 10px; background: var(--line-soft); border-radius: 10px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Department strip on a person's page (pin 220043131792638566) */
+.dept-strip { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; }
+.dept-strip-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+.dept-people { display: flex; gap: 8px; }
+.dept-person { display: grid; justify-items: center; gap: 4px; min-width: 84px; padding: 6px 8px; border-radius: 14px; color: var(--ink); text-decoration: none; text-align: center; }
+.dept-person:hover { background: var(--line-soft); text-decoration: none; }
+.dept-person[aria-current='page'] { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--neon); }
+.dept-person-name { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.dept-person-title { font-size: 11px; color: var(--muted); line-height: 1.2; }
+
+/* Dashboard (pins 1125055550701425432 and 991495674222979859) */
+.dash-numbers { display: flex; flex-wrap: wrap; gap: 28px; margin: 4px 0 18px; }
+.dash-number { display: flex; align-items: baseline; gap: 8px; }
+.dash-number-value { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
+.dash-number-label { font-size: 13px; color: var(--muted); }
+.dash-chips { margin-bottom: 16px; flex-wrap: wrap; }
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.dash-card { display: grid; gap: 10px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; color: var(--ink); text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.dash-card:hover { text-decoration: none; box-shadow: 0 6px 20px rgba(5, 8, 5, .08); transform: translateY(-1px); }
+.dash-card-off { opacity: .6; }
+.dash-card-head { display: flex; align-items: center; gap: 12px; }
+.dash-card-name { font-weight: 700; }
+.dash-card-title { font-size: 12px; color: var(--muted); }
+.dash-card-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dash-status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+.dash-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dash-status-logged::before { background: var(--neon-deep); }
+.dash-status-not-yet::before { background: #f59e0b; }
+.dash-status-overdue::before { background: #dc2626; }
+.dash-card-stats { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.dash-bar { height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+.dash-bar > span { display: block; height: 100%; background: var(--neon); border-radius: 999px; }
+.dept-chip { display: inline-block; font-size: 12px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; margin-right: 6px; white-space: nowrap; }

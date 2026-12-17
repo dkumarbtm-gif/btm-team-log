@@ -19,7 +19,7 @@ export const canSeePerson = (s: InSession, email: string) =>
 
 /** Pages someone may not open send them to their own day instead of showing an error. */
 function allowedRoute(route: Route, s: InSession): Route {
-  const teamPage = ['team', 'team-week', 'overdue'].includes(route.name);
+  const teamPage = ['dashboard', 'team', 'team-week', 'overdue'].includes(route.name);
   const adminPage = route.name === 'people';
   if (teamPage && !canSeeTeam(s)) return { name: 'today' };
   if (adminPage && !s.access.admin) return { name: 'today' };

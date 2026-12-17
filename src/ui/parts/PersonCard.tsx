@@ -20,7 +20,7 @@ export function PersonHead({ person, link = true }: { person: Person; link?: boo
       <Avatar person={person} size={32} />
       <div>
         {link ? <a class="person-name" href={href({ name: 'person', email: person.email })}>{person.name}</a> : <span class="person-name">{person.name}</span>}
-        <div class="person-sub"><RoleLabels person={person} /></div>
+        <div class="person-sub">{person.department && <span class="dept-chip">{person.department}</span>}<RoleLabels person={person} /></div>
       </div>
     </div>
   );

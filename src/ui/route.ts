@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export type Route =
-  | { name: 'summary' | 'week' | 'inbox' | 'profile' | 'team' | 'team-week' | 'overdue' | 'people' | 'projects' }
+  | { name: 'summary' | 'week' | 'inbox' | 'profile' | 'dashboard' | 'team' | 'team-week' | 'overdue' | 'people' | 'projects' }
   /** My day; `day` (YYYY-MM-DD) opens one of the last 7 days instead of today. */
   | { name: 'today'; day?: string }
   | { name: 'person'; email: string };
 
-const SIMPLE = ['summary', 'today', 'week', 'inbox', 'profile', 'team', 'team-week', 'overdue', 'people', 'projects'] as const;
+const SIMPLE = ['summary', 'today', 'week', 'inbox', 'profile', 'dashboard', 'team', 'team-week', 'overdue', 'people', 'projects'] as const;
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');

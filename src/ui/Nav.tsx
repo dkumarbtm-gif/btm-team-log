@@ -21,6 +21,7 @@ export function Nav({ current }: { current: Route['name'] }) {
   ];
   if (access.seesAll || team.length > 0) {
     groups.push({ title: access.seesAll ? 'Team' : 'My team', links: [
+      { route: { name: 'dashboard' }, label: 'Dashboard' },
       { route: { name: 'team' }, label: 'Team today' },
       { route: { name: 'team-week' }, label: 'Team week' },
       { route: { name: 'overdue' }, label: 'Overdue' },
