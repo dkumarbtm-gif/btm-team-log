@@ -346,6 +346,71 @@ begin
   return jsonb_build_object('added', n_added, 'skipped', n_lines - n_added, 'closed', n_closed);
 end $$;
 
+-- ---- Log lines ------------------------------------------------------------------------------------
+-- The owner's lines may be up to 250 characters (history brought in from the Daily Tracker).
+create function btm.max_text() returns integer language sql stable set search_path = '' as
+  $$ select case when btm.is_owner() then 250 else 120 end $$;
+
+-- A new line of your own, in the 7-day window. Only the owner may add lines before the window
+-- (bringing in old history); nobody adds lines in the future.
+create function public.add_item(p_text text, p_status text, p_project text, p_date date, p_target date) returns text
+language plpgsql security definer set search_path = '' as $$
+declare new_id text;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  if p_date is null or p_date > btm.today() or (not btm.in_window(p_date) and not btm.is_owner()) then
+    perform btm.deny();
+  end if;
+  if char_length(p_text) > btm.max_text() then perform btm.invalid('text'); end if;
+  insert into public.items (owner, text, status, project, date, target, done_date)
+  values (btm.my_email(), p_text, p_status, p_project, p_date, p_target, case when p_status = 'done' then p_date end)
+  returning id into new_id;
+  update public.people set has_history = true where email = btm.my_email() and not has_history;
+  return new_id;
+end $$;
+
+-- Your own line. In the window anything can change (the date stays in the window); older lines that
+-- aren't done change status and target only, so carried-over work can finish; older done lines are
+-- frozen. done_date is the India day it's marked done, and clears when it leaves done.
+create function public.update_item(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  o public.items;
+  n public.items;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  if not btm.only_keys(p_patch, array['text', 'status', 'project', 'date', 'target']) then perform btm.invalid('line'); end if;
+  select * into o from public.items where id = p_id for update;
+  if not found then perform btm.invalid('line'); end if;
+  if o.owner <> btm.my_email() then perform btm.deny(); end if;
+  n := o;
+  if p_patch ? 'text' then n.text := p_patch ->> 'text'; end if;
+  if p_patch ? 'status' then n.status := p_patch ->> 'status'; end if;
+  if p_patch ? 'project' then n.project := p_patch ->> 'project'; end if;
+  if p_patch ? 'date' then n.date := (p_patch ->> 'date')::date; end if;
+  if p_patch ? 'target' then n.target := (p_patch ->> 'target')::date; end if;
+  if n.text is distinct from o.text and char_length(n.text) > btm.max_text() then perform btm.invalid('text'); end if;
+  if not coalesce(btm.in_window(o.date) and btm.in_window(n.date), false)
+     and (o.status = 'done' or n.text is distinct from o.text or n.project is distinct from o.project
+          or n.date is distinct from o.date) then
+    perform btm.deny();
+  end if;
+  n.done_date := case when n.status <> 'done' then null when o.status <> 'done' then btm.today() else o.done_date end;
+  update public.items set text = n.text, status = n.status, project = n.project, date = n.date, target = n.target,
+    done_date = n.done_date, updated_at = btm.now()
+  where id = o.id;
+end $$;
+
+-- Your own line, if it's in the window or not done.
+create function public.delete_item(p_id text) returns void language plpgsql security definer set search_path = '' as $$
+declare o public.items;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  select * into o from public.items where id = p_id for update;
+  if not found then perform btm.invalid('line'); end if;
+  if o.owner <> btm.my_email() or not (btm.in_window(o.date) or o.status <> 'done') then perform btm.deny(); end if;
+  delete from public.items where id = o.id;
+end $$;
+
 -- ---- Who may call the functions -------------------------------------------------------------------
 -- Supabase lets everyone run new functions by default; only signed-in people may run these.
 revoke all on all functions in schema public from public, anon, authenticated;
