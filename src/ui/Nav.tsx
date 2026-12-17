@@ -15,6 +15,7 @@ export function Nav({ current }: { current: Route['name'] }) {
       { route: { name: 'today' }, label: 'My day' },
       { route: { name: 'week' }, label: 'My week' },
       { route: { name: 'inbox' }, label: 'Inbox', count: inbox.length },
+      { route: { name: 'projects' }, label: 'My projects' },
       { route: { name: 'profile' }, label: 'My profile' },
     ] },
   ];
@@ -26,7 +27,7 @@ export function Nav({ current }: { current: Route['name'] }) {
     ] });
   }
   if (access.admin) {
-    groups.push({ title: 'Admin', links: [{ route: { name: 'people' }, label: 'People' }, { route: { name: 'projects' }, label: 'Projects' }] });
+    groups.push({ title: 'Admin', links: [{ route: { name: 'people' }, label: 'People' }] });
   }
   const roles = [access.isOwner && 'Owner', !access.isOwner && access.admin && 'Admin', me.director && 'Director'].filter(Boolean).join(' · ');
   return (

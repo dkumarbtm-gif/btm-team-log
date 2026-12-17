@@ -29,6 +29,8 @@ export interface Person {
   photo: string | null;
   /** When they last opened their Inbox. */
   inboxSeenAt: number | null;
+  /** Their department (1–40 characters), or null. */
+  department: string | null;
 }
 
 /** One line in someone's log. Dates are India-time `YYYY-MM-DD`. */
@@ -47,6 +49,8 @@ export interface Item {
   assignedBy: string | null;
   assignedByName: string | null;
   commentCount: number;
+  /** Optional details under the line (up to 1,000 characters, several lines). */
+  details: string | null;
 }
 
 /** A comment on a line. Anyone who can see the line reads it; its owner, their leader and admins write. */
@@ -64,11 +68,13 @@ export type InboxEntry =
   | { kind: 'task'; at: number; item: Item }
   | { kind: 'comment'; at: number; item: Item; comment: Comment };
 
+/** One person's project; each person keeps their own list. */
 export interface Project {
   id: string;
   name: string;
   active: boolean;
   order: number;
+  owner: string;
 }
 
 export type InAccess = Extract<Access, { kind: 'in' }>;
@@ -79,10 +85,10 @@ export type Session =
   | { status: 'out'; reason: AccessOutReason; email: string | null }
   | { status: 'in'; me: Person; access: InAccess; team: Person[] };
 
-export type NewItem = { text: string; status: Status; project: string | null; date: string; target: string | null };
+export type NewItem = { text: string; status: Status; project: string | null; date: string; target: string | null; details?: string | null };
 
 /** The store sets doneDate itself: the day it's marked done, null when it leaves done. */
-export type ItemPatch = Partial<Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target'>>;
+export type ItemPatch = Partial<Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'details'>>;
 
 export type Unsub = () => void;
 
@@ -115,7 +121,7 @@ export interface Store {
   /** Your own line; or withdraw an open assigned task (admins and the person's current leader). */
   deleteItem(id: string): Promise<void>;
   /** Admins (anyone switched on) and team leaders (their team): a planned line in that person's log, dated today. */
-  assignTask(t: { to: string; text: string; project: string | null; target: string | null }): Promise<void>;
+  assignTask(t: { to: string; text: string; project: string | null; target: string | null; details?: string | null }): Promise<void>;
   /** A line's comments, oldest first. Only for lines you can see. */
   watchComments(itemId: string, cb: (comments: Comment[]) => void): Unsub;
   addComment(itemId: string, body: string): Promise<void>;
@@ -126,9 +132,10 @@ export interface Store {
   markInboxSeen(): Promise<void>;
   /** The signed-in person's own profile. */
   updateProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' | 'photo'>>): Promise<void>;
-  addPerson(p: { email: string; name: string; admin: boolean; director: boolean }): Promise<void>;
+  /** `lead` (optional) must be switched on and have signed in once. */
+  addPerson(p: { email: string; name: string; admin: boolean; director: boolean; department?: string | null; lead?: string | null }): Promise<void>;
   /** `lead` sets or clears the person's team leader; the store fills in `leadName`. */
-  updatePerson(email: string, p: Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'lead'>>): Promise<void>;
+  updatePerson(email: string, p: Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'lead' | 'department'>>): Promise<void>;
   removePerson(email: string): Promise<void>;
   markInvited(email: string): Promise<void>;
   /** Admins: send a branded invite from their own Outlook (Microsoft Graph), then mark them invited. */
@@ -139,7 +146,8 @@ export interface Store {
    * Owner only: bring in lines (fixed ids) and projects; lines already here are skipped, and earlier
    * Up next lines (tracker-next-…) no longer in `lines` and still open are marked done today.
    */
-  importHistory(input: { projects: Project[]; lines: ImportLine[] }): Promise<{ added: number; skipped: number; closed: number }>;
-  addProject(name: string): Promise<void>;
+  importHistory(input: { projects: Array<Omit<Project, 'owner'>>; lines: ImportLine[] }): Promise<{ added: number; skipped: number; closed: number }>;
+  /** Adds to your own projects (or reuses one you have with that name); returns its id. */
+  addProject(name: string): Promise<string>;
   updateProject(id: string, p: Partial<Pick<Project, 'name' | 'active' | 'order'>>): Promise<void>;
 }

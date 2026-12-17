@@ -22,7 +22,7 @@ const as = (e: string) => {
 };
 const task = (o: Partial<Item> = {}): Item => ({
   id: 't1', owner: MEERA, text: 'Review the Q4 numbers', status: 'planned', project: null, date: '2026-12-18', target: null,
-  doneDate: null, createdAt: 0, updatedAt: 0, assignedBy: KARAN, assignedByName: 'Karan Shah', commentCount: 0, ...o,
+  doneDate: null, createdAt: 0, updatedAt: 0, assignedBy: KARAN, assignedByName: 'Karan Shah', commentCount: 0, details: null, ...o,
 });
 
 describe('canAssign', () => {

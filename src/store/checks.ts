@@ -4,7 +4,7 @@ import { isBtmEmail, normEmail, OWNER } from '../lib/access';
 import { inWindow } from '../lib/dates';
 import { canAssign, isAssigned } from '../lib/collab';
 import { canChangeStatus, canDelete, canEditFully, cleanText, STATUSES, textError } from '../lib/items';
-import type { InAccess, Item, ItemPatch, NewItem, Person } from './types';
+import type { InAccess, Item, ItemPatch, NewItem, Person, Project } from './types';
 
 export const MSG = {
   window: 'You can add lines for the last 7 days only.',
@@ -56,20 +56,23 @@ export const MSG = {
   commentGone: 'That comment no longer exists.',
   mailAllow: 'Microsoft will ask you to allow sending from your Outlook. Then open the invite again and click Send.',
   offline: 'Couldn’t reach the database. Check your internet connection and try again.',
+  department: 'Keep the department name to 40 characters.',
+  detailsLong: 'Keep the details to 1,000 characters.',
+  projectNotYours: 'That project isn’t on this person’s list.',
   loadFailed: 'Some of the team log couldn’t load. Check your internet connection and reload the page. If the app was only just set up, the database can need a few minutes to get ready.',
 } as const;
 
 const fail = (m: string): never => { throw new Error(m); };
 
 /** A new line, cleaned, with its doneDate. */
-export function checkNewItem(n: NewItem, today: string): Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'doneDate'> {
+export function checkNewItem(n: NewItem, today: string): Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'doneDate' | 'details'> {
   const err = textError(n.text);
   if (err) fail(err);
   if (!STATUSES.includes(n.status)) fail(MSG.status);
   if (!inWindow(n.date, today)) fail(MSG.window);
   return {
     text: cleanText(n.text), status: n.status, project: n.project, date: n.date, target: n.target,
-    doneDate: n.status === 'done' ? n.date : null,
+    doneDate: n.status === 'done' ? n.date : null, details: checkDetails(n.details),
   };
 }
 
@@ -77,13 +80,15 @@ export function checkNewItem(n: NewItem, today: string): Pick<Item, 'text' | 'st
 export function planItemUpdate(item: Item, p: ItemPatch, today: string): Partial<Item> {
   const next: Partial<Item> = {};
   if (p.text !== undefined && cleanText(p.text) !== item.text) { const err = textError(p.text); if (err) fail(err); }
-  const wanted: Partial<Item> = { ...p, ...(p.text !== undefined ? { text: cleanText(p.text) } : {}) };
-  for (const k of ['text', 'status', 'project', 'date', 'target'] as const) {
+  const wanted: Partial<Item> = {
+    ...p, ...(p.text !== undefined ? { text: cleanText(p.text) } : {}), ...(p.details !== undefined ? { details: checkDetails(p.details) } : {}),
+  };
+  for (const k of ['text', 'status', 'project', 'date', 'target', 'details'] as const) {
     if (k in wanted && wanted[k] !== item[k]) (next as Record<string, unknown>)[k] = wanted[k];
   }
   if (!canEditFully(item, today)) {
     if (!canChangeStatus(item, today)) fail(MSG.oldDone);
-    if ('text' in next || 'project' in next || 'date' in next) fail(MSG.oldLine);
+    if ('text' in next || 'project' in next || 'date' in next || 'details' in next) fail(MSG.oldLine);
   }
   if (next.status !== undefined && !STATUSES.includes(next.status)) fail(MSG.status);
   if (next.date !== undefined && !inWindow(next.date, today)) fail(MSG.window);
@@ -107,11 +112,12 @@ export function checkNewPerson(p: { email: string; name: string; admin?: boolean
   return { email, name };
 }
 
-export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active'>>>(current: Person, p: T, byOwner = false): T {
+export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'department'>>>(current: Person, p: T, byOwner = false): T {
   const email = current.email;
   if (email === OWNER && (p.active === false || p.admin === false)) fail(MSG.owner);
   const grants = (p.admin === true && !current.admin) || (p.director === true && !current.director);
   if (grants && current.lastSignInAt === null && email !== OWNER && !byOwner) fail(MSG.notYet);
+  if (p.department !== undefined) p = { ...p, department: checkDepartment(p.department) };
   if (p.name !== undefined) {
     const name = cleanText(p.name);
     if (!name) fail(MSG.name);
@@ -191,20 +197,20 @@ export function checkProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' 
 }
 
 /** An assigned task, cleaned; refuses with the reason when this person can't assign it to `to`. */
-export function checkAssign(access: InAccess, team: Person[], to: Person | null, t: { text: string; project: string | null; target: string | null }): { text: string; project: string | null; target: string | null } {
+export function checkAssign(access: InAccess, team: Person[], to: Person | null, t: { text: string; project: string | null; target: string | null; details?: string | null }): { text: string; project: string | null; target: string | null; details: string | null } {
   if (!to) fail(MSG.noPerson);
   if (to!.email === access.email) fail(MSG.assignSelf);
   if (!to!.active) fail(MSG.assignOff);
   if (!canAssign(access, team, to!)) fail(MSG.assignWho);
   const err = textError(t.text);
   if (err) fail(err);
-  return { text: cleanText(t.text), project: t.project, target: t.target };
+  return { text: cleanText(t.text), project: t.project, target: t.target, details: checkDetails(t.details) };
 }
 
 /** The person an assigned task was given to may change its status only (with the usual old-line rules). */
 export function planAssignedOwnUpdate(item: Item, p: ItemPatch, today: string): Partial<Item> {
   const changes = planItemUpdate(item, p, today);
-  if ('text' in changes || 'project' in changes || 'date' in changes || 'target' in changes) fail(MSG.assignedOnly);
+  if ('text' in changes || 'project' in changes || 'date' in changes || 'target' in changes || 'details' in changes) fail(MSG.assignedOnly);
   return changes;
 }
 
@@ -218,6 +224,7 @@ export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> {
     next.text = cleanText(p.text);
   }
   if (p.project !== undefined && p.project !== item.project) next.project = p.project;
+  if (p.details !== undefined && checkDetails(p.details) !== item.details) next.details = checkDetails(p.details);
   if (p.target !== undefined && p.target !== item.target) next.target = p.target;
   if ((p.status !== undefined && p.status !== item.status) || (p.date !== undefined && p.date !== item.date)) fail(MSG.denied);
   return next;
@@ -236,4 +243,27 @@ export function checkComment(body: string): string {
   const b = body.trim();
   if (!b || b.length > COMMENT_MAX) fail(MSG.commentLength);
   return b;
+}
+
+export const DETAILS_MAX = 1000;
+export const DEPARTMENT_MAX = 40;
+
+/** Details under a line: kept as written (several lines), trimmed; empty becomes null. */
+export function checkDetails(d: string | null | undefined): string | null {
+  const v = (d ?? '').trim();
+  if (v.length > DETAILS_MAX) fail(MSG.detailsLong);
+  return v || null;
+}
+
+/** A department name, cleaned; empty becomes null. */
+export function checkDepartment(d: string | null | undefined): string | null {
+  const v = cleanText(d ?? '');
+  if (v.length > DEPARTMENT_MAX) fail(MSG.department);
+  return v || null;
+}
+
+/** A line's project: none, the old "Other", or one of the line owner's own projects. */
+export function checkProjectFor(owner: string, project: string | null, projects: Project[]): void {
+  if (project === null || project === 'other') return;
+  if (!projects.some((p) => p.id === project && p.owner === owner)) fail(MSG.projectNotYours);
 }

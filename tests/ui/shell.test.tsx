@@ -66,7 +66,15 @@ describe('the app frame', () => {
     expect(screen.getByRole('link', { name: 'Team week' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Overdue' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'People' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Projects' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'My projects' })).toBeTruthy();
+  });
+
+  it('gives everyone their own My projects page', () => {
+    renderApp(MEMBER, '#/projects');
+    expect(screen.getByRole('heading', { name: 'My projects' })).toBeTruthy();
+    const names = [...document.querySelectorAll('.table strong')].map((s) => s.textContent);
+    expect(names).toContain('BTM Website');
+    expect(new Set(names).size).toBe(names.length); // only her own copy of each
   });
 
   it('says so plainly when someone is switched off, with a way to sign out', () => {

@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
 import type { Project } from '../../store/types';
-import { useProjects, useStore } from '../context';
+import { useProjects, useSession, useStore } from '../context';
 
+/** My projects: everyone keeps their own list, picked from when they log a task. */
 export function Projects() {
   const store = useStore();
-  const projects = useProjects();
+  const { me } = useSession();
+  const projects = useProjects().filter((p) => p.owner === me.email);
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const run = async (fn: () => Promise<void>) => {
@@ -20,8 +22,8 @@ export function Projects() {
     <>
       <div class="page-head">
         <div>
-          <h1 class="page-title">Projects</h1>
-          <p class="page-sub">The list people pick from when they add a line. Retired projects stay on old lines.</p>
+          <h1 class="page-title">My projects</h1>
+          <p class="page-sub">Your own list: you pick from it when you log a task, or type a new name there. Retired projects stay on old lines.</p>
         </div>
       </div>
       <form class="card" onSubmit={add}>

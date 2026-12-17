@@ -6,7 +6,7 @@ import { istToday } from '../lib/dates';
 import { ApiError, type Api, type AuthUser, type Filter, type Select, type Table } from './api';
 import { MailError, sendMail, type OutgoingMail } from './graph';
 import {
-  checkAssign, checkComment, checkLead, checkNewItem, checkNewPerson, checkOwnDelete, checkPersonUpdate, checkProfile, checkRemove,
+  checkAssign, checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkNewPerson, checkOwnDelete, checkPersonUpdate, checkProfile, checkRemove,
   cleanProjectName, MSG, planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
 } from './checks';
 import type { Comment, InAccess, InboxEntry, Item, Person, Project, Session, Store, Unsub } from './types';
@@ -21,6 +21,7 @@ export function toPerson(r: Row): Person {
     addedAt: ms(r.added_at) ?? 0, addedBy: r.added_by, invitedAt: ms(r.invited_at), lastSignInAt: ms(r.last_sign_in_at),
     hasHistory: !!r.has_history, lead: r.lead ?? null, leadName: r.lead_name ?? null, leadSince: ms(r.lead_since),
     title: r.title ?? null, phone: r.phone ?? null, photo: r.photo ?? null, inboxSeenAt: ms(r.inbox_seen_at),
+    department: r.department ?? null,
   };
 }
 export function toItem(r: Row): Item {
@@ -28,9 +29,10 @@ export function toItem(r: Row): Item {
     id: r.id, owner: r.owner, text: r.text, status: r.status, project: r.project ?? null, date: r.date,
     target: r.target ?? null, doneDate: r.done_date ?? null, createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0,
     assignedBy: r.assigned_by ?? null, assignedByName: r.assigned_by_name ?? null, commentCount: Number(r.comment_count ?? 0),
+    details: r.details ?? null,
   };
 }
-const toProject = (r: Row): Project => ({ id: r.id, name: r.name, active: !!r.active, order: Number(r.sort_order) || 0 });
+const toProject = (r: Row): Project => ({ id: r.id, name: r.name, active: !!r.active, order: Number(r.sort_order) || 0, owner: r.owner });
 const toComment = (r: Row): Comment => ({
   id: r.id, itemId: r.item_id, author: r.author, authorName: r.author_name, body: r.body, createdAt: ms(r.created_at) ?? 0,
 });
@@ -158,6 +160,12 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     if (!r) throw new Error(MSG.gone);
     return toItem(r);
   };
+  /** A line's project must be one of its owner's (or none, or the old "Other"). */
+  const checkProject = async (owner: string, project: string | null) => {
+    if (project === null || project === 'other') return;
+    const mine = (await api.select({ table: 'projects', where: [{ col: 'owner', op: 'eq', value: owner }] })).map(toProject);
+    checkProjectFor(owner, project, mine);
+  };
   const personByEmail = async (email: string): Promise<Person | null> => {
     const [r] = await api.select({ table: 'people', where: [{ col: 'email', op: 'eq', value: normEmail(email) }] });
     return r ? toPerson(r) : null;
@@ -247,8 +255,10 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
 
     addItem: (n) => guard(async () => {
       inSession();
+      const { me } = inSession();
       const f = checkNewItem(n, today());
-      await api.rpc('add_item', { p_text: f.text, p_status: f.status, p_project: f.project, p_date: f.date, p_target: f.target });
+      await checkProject(me.email, f.project);
+      await api.rpc('add_item', { p_text: f.text, p_status: f.status, p_project: f.project, p_date: f.date, p_target: f.target, p_details: f.details });
     }),
     updateItem: (id, p) => guard(async () => {
       const { access, team } = inSession();
@@ -259,6 +269,7 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
       else throw new Error(MSG.notMine);
       const { doneDate: _server, ...patch } = changes;
       if (Object.keys(patch).length === 0) return;
+      if (patch.project !== undefined) await checkProject(item.owner, patch.project);
       await api.rpc('update_item', { p_id: id, p_patch: patch });
     }),
     deleteItem: (id) => guard(async () => {
@@ -276,7 +287,8 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
       // Team leaders can only read their own team, so anyone else is simply not theirs to assign to.
       if (to !== access.email && !access.admin && !team.some((p) => p.email === to)) throw new Error(MSG.assignWho);
       const f = checkAssign(access, team, await personByEmail(to), t);
-      await api.rpc('assign_task', { p_to: to, p_text: f.text, p_project: f.project, p_target: f.target });
+      await checkProject(to, f.project);
+      await api.rpc('assign_task', { p_to: to, p_text: f.text, p_project: f.project, p_target: f.target, p_details: f.details });
     }),
     addComment: (itemId, body) => guard(async () => {
       const { access, team } = inSession();
@@ -306,7 +318,12 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
       const byOwner = inSession().access.isOwner;
       const taken = (await personByEmail(p.email)) !== null;
       const { email, name } = checkNewPerson(p, () => taken, byOwner);
-      await api.rpc('add_person', { p_email: email, p_name: name, p_admin: byOwner && p.admin, p_director: byOwner && p.director });
+      const department = checkDepartment(p.department);
+      if (p.lead) checkLead({ email } as Person, await personByEmail(p.lead));
+      await api.rpc('add_person', {
+        p_email: email, p_name: name, p_admin: byOwner && p.admin, p_director: byOwner && p.director,
+        p_department: department, p_lead: p.lead ? normEmail(p.lead) : null,
+      });
     }),
     updatePerson: (email, p) => guard(async () => {
       requireAdmin();
@@ -353,11 +370,14 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
       return await api.rpc<{ added: number; skipped: number; closed: number }>('import_history', { p_projects: projects, p_lines: lines });
     }),
     addProject: (name) => guard(async () => {
-      requireAdmin();
-      await api.rpc('add_project', { p_name: cleanProjectName(name) });
+      inSession();
+      return await api.rpc<string>('add_project', { p_name: cleanProjectName(name) });
     }),
     updateProject: (id, p) => guard(async () => {
-      requireAdmin();
+      const { me } = inSession();
+      const [row] = await api.select({ table: 'projects', where: [{ col: 'id', op: 'eq', value: id }] });
+      if (!row) throw new Error(MSG.noProject);
+      if (row.owner !== me.email) throw new Error(MSG.projectNotYours);
       const patch: Record<string, unknown> = {};
       if (p.name !== undefined) patch.name = cleanProjectName(p.name);
       if (p.active !== undefined) patch.active = p.active;

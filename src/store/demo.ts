@@ -5,7 +5,7 @@ import { istToday } from '../lib/dates';
 import { canComment, canManageAssigned, isAssigned } from '../lib/collab';
 import { isOpen } from '../lib/items';
 import {
-  checkAssign, checkComment, checkLead, checkNewItem, checkOwnDelete, checkProfile, checkNewPerson, checkPersonUpdate, checkRemove, cleanProjectName, MSG,
+  checkAssign, checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkOwnDelete, checkProfile, checkNewPerson, checkPersonUpdate, checkRemove, cleanProjectName, MSG,
   planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
 } from './checks';
 import type { Comment, InAccess, InboxEntry, Item, ItemPatch, NewItem, Person, Project, Session, Store, Unsub } from './types';
@@ -19,7 +19,7 @@ export const ownerOnly: Seed = (_today, now) => ({
   people: [{
     email: OWNER, name: 'Deepak Kumar', admin: true, director: false, active: true, addedAt: now, addedBy: OWNER,
     invitedAt: null, lastSignInAt: now, hasHistory: false, lead: null, leadName: null, leadSince: null,
-    title: null, phone: null, photo: null, inboxSeenAt: null,
+    title: null, phone: null, photo: null, inboxSeenAt: null, department: null,
   }],
   items: [],
   projects: [],
@@ -45,8 +45,10 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       // Saved before assigned tasks and comments existed: fill in the new fields.
       const s = JSON.parse(raw) as State;
       s.comments ??= [];
-      s.items = s.items.map((i) => ({ ...i, assignedBy: i.assignedBy ?? null, assignedByName: i.assignedByName ?? null, commentCount: i.commentCount ?? 0 }));
-      s.people = s.people.map((p) => ({ ...p, inboxSeenAt: p.inboxSeenAt ?? null }));
+      s.items = s.items.map((i) => ({ ...i, assignedBy: i.assignedBy ?? null, assignedByName: i.assignedByName ?? null, commentCount: i.commentCount ?? 0, details: i.details ?? null }));
+      s.people = s.people.map((p) => ({ ...p, inboxSeenAt: p.inboxSeenAt ?? null, department: p.department ?? null }));
+      // Projects were shared before; the ones already here are the owner's.
+      s.projects = s.projects.map((p) => ({ ...p, owner: p.owner ?? OWNER }));
       return s;
     } catch { return null; }
   }
@@ -145,13 +147,15 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       });
     },
     watchProjects(cb) {
-      inSession();
-      return watch(() => cb([...state.projects].sort((a, b) => a.order - b.order)));
+      // A person's project names are seen by whoever can see their lines.
+      const sc = scope({});
+      return watch(() => cb(state.projects.filter((p) => covers(sc, p.owner)).sort((a, b) => a.order - b.order)));
     },
 
     async addItem(n: NewItem) {
       const { me } = inSession();
       const fields = checkNewItem(n, today());
+      checkProjectFor(me.email, fields.project, state.projects);
       const t = now().getTime();
       state.items.push({ id: `n${++counter}`, owner: me.email, ...fields, createdAt: t, updatedAt: t, assignedBy: null, assignedByName: null, commentCount: 0 });
       me.hasHistory = true;
@@ -164,6 +168,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       if (item.owner === access.email) changes = isAssigned(item) ? planAssignedOwnUpdate(item, p, today()) : planItemUpdate(item, p, today());
       else if (canManageAssigned(access, team, { ...item, status: 'planned' })) changes = planManagedUpdate(item, p);
       else throw new Error(MSG.notMine);
+      if (changes.project !== undefined) checkProjectFor(item.owner, changes.project, state.projects);
       Object.assign(item, changes, { updatedAt: now().getTime() });
       changed();
     },
@@ -182,6 +187,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       const { me, access, team } = inSession();
       const to = state.people.find((p) => p.email === normEmail(t.to)) ?? null;
       const fields = checkAssign(access, team, to, t);
+      checkProjectFor(to!.email, fields.project, state.projects);
       const at = stamp();
       state.items.push({
         id: `n${++counter}`, owner: to!.email, ...fields, status: 'planned', date: today(), doneDate: null, createdAt: at, updatedAt: at,
@@ -247,10 +253,15 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       requireAdmin();
       const byOwner = inSession().access.isOwner;
       const { email, name } = checkNewPerson(p, (e) => state.people.some((x) => x.email === e), byOwner);
+      const department = checkDepartment(p.department);
+      const leader = p.lead ? state.people.find((x) => x.email === normEmail(p.lead!)) ?? null : null;
+      if (p.lead) checkLead({ email } as Person, leader);
+      const at = now().getTime();
       state.people.push({
-        email, name, admin: byOwner && p.admin, director: byOwner && p.director, active: true, addedAt: now().getTime(),
-        addedBy: inSession().access.email, invitedAt: null, lastSignInAt: null, hasHistory: false, lead: null, leadName: null, leadSince: null,
-        title: null, phone: null, photo: null, inboxSeenAt: null,
+        email, name, admin: byOwner && p.admin, director: byOwner && p.director, active: true, addedAt: at,
+        addedBy: inSession().access.email, invitedAt: null, lastSignInAt: null, hasHistory: false,
+        lead: leader?.email ?? null, leadName: leader?.name ?? null, leadSince: leader ? at + 1 : null,
+        title: null, phone: null, photo: null, inboxSeenAt: null, department,
       });
       changed();
     },
@@ -287,11 +298,11 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
     async importHistory({ projects, lines }) {
       const { me, access } = inSession();
       if (!access.isOwner) throw new Error(MSG.ownerOnly);
-      projects.forEach((p) => { if (!state.projects.some((x) => x.id === p.id)) state.projects.push({ ...p }); });
+      projects.forEach((p) => { if (!state.projects.some((x) => x.id === p.id)) state.projects.push({ ...p, owner: me.email }); });
       const have = new Set(state.items.map((i) => i.id));
       const fresh = lines.filter((l) => !have.has(l.id));
       const t = now().getTime();
-      fresh.forEach((l) => state.items.push({ ...l, owner: me.email, createdAt: t, updatedAt: t, assignedBy: null, assignedByName: null, commentCount: 0 }));
+      fresh.forEach((l) => state.items.push({ ...l, owner: me.email, createdAt: t, updatedAt: t, assignedBy: null, assignedByName: null, commentCount: 0, details: null }));
       if (fresh.length) me.hasHistory = true;
       const nextNow = new Set(lines.filter((l) => l.id.startsWith('tracker-next-')).map((l) => l.id));
       const finished = state.items.filter((i) => i.owner === me.email && i.id.startsWith('tracker-next-') && i.status !== 'done' && !nextNow.has(i.id));
@@ -308,16 +319,22 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       throw new Error(MSG.localNoSend);
     },
     async addProject(name) {
-      requireAdmin();
+      const { me } = inSession();
       const n = cleanProjectName(name);
-      const order = Math.max(0, ...state.projects.map((p) => p.order)) + 1;
-      state.projects.push({ id: `p${now().getTime().toString(36)}${order}`, name: n, active: true, order });
+      const mine = state.projects.filter((p) => p.owner === me.email);
+      const existing = mine.find((p) => p.name.toLowerCase() === n.toLowerCase());
+      if (existing) { existing.active = true; changed(); return existing.id; }
+      const order = Math.max(0, ...mine.map((p) => p.order)) + 1;
+      const id = `p${now().getTime().toString(36)}${++counter}`;
+      state.projects.push({ id, name: n, active: true, order, owner: me.email });
       changed();
+      return id;
     },
     async updateProject(id, p) {
-      requireAdmin();
+      const { me } = inSession();
       const proj = state.projects.find((x) => x.id === id);
       if (!proj) throw new Error(MSG.noProject);
+      if (proj.owner !== me.email) throw new Error(MSG.projectNotYours);
       Object.assign(proj, p, p.name !== undefined ? { name: cleanProjectName(p.name) } : {});
       changed();
     },

@@ -174,7 +174,7 @@ describe('demo store', () => {
 
   it('brings in history once, then only what is new, for the owner only', async () => {
     s.viewAs(OWNER);
-    const projects: Project[] = [{ id: 'it', name: 'IT setup', active: true, order: 1 }];
+    const projects = [{ id: 'it', name: 'IT setup', active: true, order: 1 }];
     const lines = [{ id: 'tracker-2026-11-05-0', text: 'Set up Claude on the work PC', status: 'done' as const, project: 'it', date: '2026-11-05', target: null, doneDate: '2026-11-05' }];
     expect(await s.importHistory({ projects, lines })).toEqual({ added: 1, skipped: 0, closed: 0 });
     expect(await s.importHistory({ projects, lines })).toEqual({ added: 0, skipped: 1, closed: 0 });
@@ -233,7 +233,7 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
   const inbox = () => latest<InboxEntry[]>((cb) => s.watchInbox(cb));
   const assigned = async (by = KARAN, text = 'Review the Q4 numbers') => {
     s.viewAs(by);
-    await s.assignTask({ to: MEMBER, text, project: 'p1', target: '2026-12-22' });
+    await s.assignTask({ to: MEMBER, text, project: 'p1-member1', target: '2026-12-22' });
     s.viewAs(MEMBER);
     return week().find((i) => i.text === text)!;
   };
@@ -241,7 +241,7 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
   it('Karan assigns Meera a task; it is in her day, planned, marked From Karan Shah', async () => {
     const t = await assigned();
     expect(t).toMatchObject({
-      owner: MEMBER, status: 'planned', date: '2026-12-18', project: 'p1', target: '2026-12-22',
+      owner: MEMBER, status: 'planned', date: '2026-12-18', project: 'p1-member1', target: '2026-12-22',
       assignedBy: KARAN, assignedByName: 'Karan Shah', commentCount: 0, doneDate: null,
     });
   });
@@ -339,5 +339,71 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
     expect(line).toMatchObject({ assignedBy: null, assignedByName: null, commentCount: 0 });
     expect(comments(line.id)).toEqual([]);
     expect(inbox()).toEqual([]);
+  });
+});
+
+describe('departments, personal projects and details (local store)', () => {
+  const KARAN = 'member2@btm-financial.com';
+  const NEHA = 'member3@btm-financial.com'; // has never signed in
+  const RAVI = 'admin@btm-financial.com';
+  const projects = () => latest<Project[]>((cb) => s.watchProjects(cb));
+  const today = { status: 'progress' as const, date: '2026-12-18', target: null };
+
+  it('an admin adds a person with a department and a team leader who has signed in', async () => {
+    s.viewAs(RAVI);
+    await s.addPerson({ email: 'sam@btm-financial.com', name: 'Sam Roy', admin: false, director: false, department: ' Sales ', lead: KARAN });
+    expect(s.listPeople().find((p) => p.email === 'sam@btm-financial.com')).toMatchObject({ department: 'Sales', lead: KARAN, leadName: 'Karan Shah' });
+    await expect(s.addPerson({ email: 'tia@btm-financial.com', name: 'Tia', admin: false, director: false, department: null, lead: NEHA }))
+      .rejects.toThrow('Pick someone who is switched on and has signed in at least once.');
+    await expect(s.addPerson({ email: 'uma@btm-financial.com', name: 'Uma', admin: false, director: false, department: 'x'.repeat(41), lead: null }))
+      .rejects.toThrow('Keep the department name to 40 characters.');
+    await s.updatePerson(MEMBER, { department: 'Operations' });
+    expect(s.listPeople().find((p) => p.email === MEMBER)?.department).toBe('Operations');
+  });
+
+  it('each person keeps their own projects; leaders see their team’s, members only their own', async () => {
+    s.viewAs(MEMBER);
+    const id = await s.addProject('Newsletter');
+    expect(await s.addProject(' newsletter ')).toBe(id);
+    expect(projects().find((p) => p.id === id)).toMatchObject({ name: 'Newsletter', owner: MEMBER, active: true });
+    s.viewAs(KARAN);
+    expect(projects().some((p) => p.id === id)).toBe(true);
+    await expect(s.updateProject(id, { name: 'Karan renames it' })).rejects.toThrow('That project isn’t on this person’s list.');
+    s.viewAs(NEHA);
+    expect(projects().some((p) => p.id === id)).toBe(false);
+    expect(projects().every((p) => p.owner === NEHA)).toBe(true);
+  });
+
+  it('a line uses only its owner’s projects, and carries details', async () => {
+    s.viewAs(NEHA);
+    const nehas = await s.addProject('Payroll');
+    s.viewAs(MEMBER);
+    const mine = await s.addProject('Newsletter');
+    await expect(s.addItem({ text: 'Using Neha’s project', project: nehas, ...today })).rejects.toThrow('That project isn’t on this person’s list.');
+    await s.addItem({ text: 'Draft the December newsletter', project: mine, ...today, details: 'Sections: events, wins.\nSend to Karan first.' });
+    const line = week().find((i) => i.text === 'Draft the December newsletter')!;
+    expect(line).toMatchObject({ project: mine, details: 'Sections: events, wins.\nSend to Karan first.' });
+    await expect(s.updateItem(line.id, { details: 'x'.repeat(1001) })).rejects.toThrow('Keep the details to 1,000 characters.');
+    await s.updateItem(line.id, { details: '' });
+    expect(week().find((i) => i.id === line.id)?.details).toBeNull();
+  });
+
+  it('assigning: details, and only the assignee’s projects; the assignee can’t change the details', async () => {
+    s.viewAs(MEMBER);
+    const meeras = await s.addProject('Finance');
+    s.viewAs(KARAN);
+    const karans = await s.addProject('Leads');
+    await expect(s.assignTask({ to: MEMBER, text: 'Review the Q4 numbers', project: karans, target: null })).rejects.toThrow('That project isn’t on this person’s list.');
+    await s.assignTask({ to: MEMBER, text: 'Review the Q4 numbers', project: meeras, target: null, details: 'Start with the summary tab' });
+    s.viewAs(MEMBER);
+    const task = week().find((i) => i.text === 'Review the Q4 numbers')!;
+    expect(task).toMatchObject({ project: meeras, details: 'Start with the summary tab' });
+    await expect(s.updateItem(task.id, { details: 'Meera edits it' })).rejects.toThrow('This task was assigned to you, so only its status can change.');
+  });
+
+  it('details on an old finished line can’t change', async () => {
+    s.viewAs(MEMBER);
+    const old = latest<Item[]>((cb) => s.watchDays({ from: '2026-12-01', to: '2026-12-10' }, cb)).find((i) => i.status === 'done')!;
+    await expect(s.updateItem(old.id, { details: 'Too late' })).rejects.toThrow();
   });
 });

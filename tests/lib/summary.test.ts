@@ -3,7 +3,7 @@ import { summarize } from '../../src/lib/summary';
 import { monthDays, weekDays } from '../../src/lib/dates';
 import type { Item } from '../../src/store/types';
 
-const line = (id: string, o: Partial<Item>): Item => ({ id, owner: 'a@btm-financial.com', text: `line ${id}`, status: 'done', project: null, date: '2026-12-14', target: null, doneDate: null, createdAt: 0, updatedAt: 0, assignedBy: null, assignedByName: null, commentCount: 0, ...o });
+const line = (id: string, o: Partial<Item>): Item => ({ id, owner: 'a@btm-financial.com', text: `line ${id}`, status: 'done', project: null, date: '2026-12-14', target: null, doneDate: null, createdAt: 0, updatedAt: 0, assignedBy: null, assignedByName: null, commentCount: 0, details: null, ...o });
 const days = weekDays('2026-12-16'); // Mon 14 to Sun 20 Dec
 const today = '2026-12-18';
 

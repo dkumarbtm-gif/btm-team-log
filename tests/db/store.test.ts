@@ -227,3 +227,35 @@ describe('sending invites from Outlook', () => {
     expect((await db.root('select invited_at from public.people where email = $1', [MEERA]))[0].invited_at).not.toBeNull();
   });
 });
+
+describe('departments, personal projects and details (Supabase store)', () => {
+  it('adds a person with a department and a leader; personal projects; details round trip', async () => {
+    const ravi = (await open(RAVI)).store;
+    await ravi.addPerson({ email: 'sam@btm-financial.com', name: 'Sam Roy', admin: false, director: false, department: 'Sales', lead: KARAN });
+    const sam = (await seen<Person[]>((cb) => ravi.watchPeople(cb), (v) => v.some((p) => p.email === 'sam@btm-financial.com')))
+      .find((p) => p.email === 'sam@btm-financial.com');
+    expect(sam).toMatchObject({ department: 'Sales', lead: KARAN, leadName: 'Karan Shah' });
+    await ravi.updatePerson(MEERA, { department: 'Sales' });
+
+    const meera = (await open(MEERA)).store;
+    const id = await meera.addProject('Newsletter');
+    expect(await meera.addProject(' newsletter ')).toBe(id);
+    expect((await seen<Project[]>((cb) => meera.watchProjects(cb), (v) => v.length === 1))[0]).toMatchObject({ id, name: 'Newsletter', owner: MEERA });
+    await meera.addItem({ text: 'Draft the December newsletter', status: 'progress', project: id, date: TODAY, target: null, details: 'Sections: events, wins.' });
+    const line = (await week(meera))[0];
+    expect(line).toMatchObject({ project: id, details: 'Sections: events, wins.' });
+    await meera.updateItem(line.id, { details: 'Sections: events, wins, joiners.' });
+    expect((await seen<Item[]>((cb) => meera.watchDays({ from: '2026-12-14', to: '2026-12-20' }, cb), (v) => v[0]?.details === 'Sections: events, wins, joiners.'))[0].details)
+      .toBe('Sections: events, wins, joiners.');
+
+    const karan = (await open(KARAN)).store;
+    expect((await seen<Project[]>((cb) => karan.watchProjects(cb), (v) => v.length === 1))[0].name).toBe('Newsletter');
+    const karans = await karan.addProject('Leads');
+    await expect(karan.assignTask({ to: MEERA, text: 'Use Karan’s project', project: karans, target: null })).rejects.toThrow(MSG.projectNotYours);
+    await karan.assignTask({ to: MEERA, text: 'Review the Q4 numbers', project: id, target: null, details: 'Start with the summary tab' });
+    expect((await seen<Item[]>((cb) => meera.watchDays({ from: '2026-12-14', to: '2026-12-20' }, cb), (v) => v.length === 2))
+      .find((i) => i.text === 'Review the Q4 numbers')).toMatchObject({ project: id, details: 'Start with the summary tab' });
+    const asha = (await open(ASHA)).store;
+    expect((await seen<Project[]>((cb) => asha.watchProjects(cb), (v) => v.length === 2)).map((p) => p.name).sort()).toEqual(['Leads', 'Newsletter']);
+  });
+});

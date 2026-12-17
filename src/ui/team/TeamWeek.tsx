@@ -30,7 +30,7 @@ export function TeamWeek() {
   const people = peopleOrNull ?? [];
   const items = itemsOrNull ?? [];
 
-  const shown = items.filter((i) => matchesProject(filter, i));
+  const shown = items.filter((i) => matchesProject(filter, i, projects));
   const active = people.filter((p) => p.active).sort(byName);
   const cell = (p: Person, d: string) => linesForDay(shown.filter((i) => i.owner === p.email), d);
   const days = week.filter((d, idx) => idx < 5 || active.some((p) => cell(p, d).length > 0));

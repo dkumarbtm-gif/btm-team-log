@@ -39,7 +39,7 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
         <input class="field add-text" type="text" aria-label={`Task for ${person.name}`} maxLength={160} autoComplete="off"
           placeholder="One short line: what should they do?" value={text}
           onInput={(e) => setText((e.target as HTMLInputElement).value)} />
-        <ProjectSelect projects={projects} value={project} onChange={setProject} />
+        <ProjectSelect projects={projects} owner={person.email} value={project} onChange={setProject} />
         <input class="field" type="date" aria-label="Due date" min={today} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
         <button class="btn btn-primary" type="submit" disabled={busy}>Assign task</button>

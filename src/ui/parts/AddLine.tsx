@@ -2,13 +2,14 @@ import { formatDay } from '../../lib/dates';
 import { useState } from 'preact/hooks';
 import type { Status } from '../../lib/items';
 import type { Project } from '../../store/types';
-import { useStore } from '../context';
+import { useSession, useStore } from '../context';
 import { ProjectSelect } from './ProjectSelect';
 import { StatusSelect } from './StatusSelect';
 
 /** The "Log task" box. With `days`, a Day picker chooses which of those days the task is for. */
 export function AddLine({ day: fixedDay, days, projects }: { day?: string; days?: string[]; projects: Project[] }) {
   const store = useStore();
+  const { me } = useSession();
   const [picked, setPicked] = useState<string | null>(null);
   const day = fixedDay ?? (picked && days?.includes(picked) ? picked : days?.[0] ?? '');
   const [text, setText] = useState('');
@@ -46,7 +47,7 @@ export function AddLine({ day: fixedDay, days, projects }: { day?: string; days?
           placeholder="What task are you working on? One line, BTM work" value={text}
           onInput={(e) => setText((e.target as HTMLInputElement).value)} />
         <StatusSelect value={status} onChange={setStatus} />
-        <ProjectSelect projects={projects} value={project} onChange={setProject} />
+        <ProjectSelect projects={projects} owner={me.email} value={project} onChange={setProject} />
         {status !== 'done' && (
           <input class="field" type="date" aria-label="Target date" min={day} value={target}
             onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />

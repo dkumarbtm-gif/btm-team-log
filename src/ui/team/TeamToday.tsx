@@ -29,7 +29,7 @@ export function TeamToday() {
     .map((p) => ({ person: p, lines: linesForDay(items.filter((i) => i.owner === p.email), today) }))
     .filter((x) => x.lines.length > 0);
   const notLogged = active.filter((p) => !logged.some((x) => x.person.email === p.email));
-  const cards = logged.map((x) => ({ ...x, lines: x.lines.filter((i) => matchesProject(filter, i)) })).filter((x) => x.lines.length > 0);
+  const cards = logged.map((x) => ({ ...x, lines: x.lines.filter((i) => matchesProject(filter, i, projects)) })).filter((x) => x.lines.length > 0);
 
   return (
     <>

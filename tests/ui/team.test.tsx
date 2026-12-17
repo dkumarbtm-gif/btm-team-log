@@ -22,7 +22,7 @@ describe('Team today', () => {
 
   it('filters lines by project', () => {
     renderApp(DIRECTOR, '#/team');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Project filter' }), { target: { value: 'p4' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Project filter' }), { target: { value: 'BTM Website' } });
     const tags = [...document.querySelectorAll('.cards-grid .tag')].map((t) => t.textContent);
     expect(tags.length).toBeGreaterThan(0);
     expect(new Set(tags)).toEqual(new Set(['BTM Website']));

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normEmail, OWNER, resolveAccess } from '../../src/lib/access';
 import type { Person } from '../../src/store/types';
 
-const person = (o: Partial<Person> = {}): Person => ({ email: 'arun@btm-financial.com', name: 'Arun', admin: false, director: false, active: true, addedAt: 0, addedBy: OWNER, invitedAt: null, lastSignInAt: null, hasHistory: false, lead: null, leadName: null, leadSince: null, title: null, phone: null, photo: null, inboxSeenAt: null, ...o });
+const person = (o: Partial<Person> = {}): Person => ({ email: 'arun@btm-financial.com', name: 'Arun', admin: false, director: false, active: true, addedAt: 0, addedBy: OWNER, invitedAt: null, lastSignInAt: null, hasHistory: false, lead: null, leadName: null, leadSince: null, title: null, phone: null, photo: null, inboxSeenAt: null, department: null, ...o });
 const ms = (email: string | null) => ({ email, provider: 'microsoft.com' });
 
 describe('who gets in', () => {

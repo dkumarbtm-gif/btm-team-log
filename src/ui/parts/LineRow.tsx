@@ -124,7 +124,7 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
         ? <input class="field" type="text" aria-label="Line text" value={text} maxLength={160} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
         : <span class="line-text" style={{ flex: '1 1 260px' }}>{item.text} <span class="muted small">({note})</span></span>}
       {mode !== 'manage' && <StatusSelect value={status} onChange={setStatus} />}
-      {words && <ProjectSelect projects={projects} value={project} onChange={setProject} />}
+      {words && <ProjectSelect projects={projects} owner={item.owner} value={project} onChange={setProject} />}
       {mode !== 'status' && status !== 'done' && (
         <input class="field" type="date" aria-label={mode === 'manage' ? 'Due date' : 'Target date'} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
