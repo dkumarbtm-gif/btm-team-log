@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run tests/lib tests/store/demo.test.ts tests/store/join.test.ts tests/store/graph.test.ts tests/store/mailtoken.test.ts tests/ui",
+    "test": "vitest run tests/db tests/lib tests/store/demo.test.ts tests/store/join.test.ts tests/store/graph.test.ts tests/store/mailtoken.test.ts tests/ui",
     "test:rules": "firebase emulators:exec --only firestore,auth --project demo-btm-team-log \"vitest run --no-file-parallelism tests/rules tests/store/firebase.int.test.ts\""
   },
   "dependencies": {
@@ -16,6 +16,7 @@
     "preact": "^11.3.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/preact": "^3.2.6",
