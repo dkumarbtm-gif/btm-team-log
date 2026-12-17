@@ -2,6 +2,7 @@
 // Logging with your own projects (type a new name or reuse one) and details under a line.
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import type { Project } from '../../src/store/types';
 import { MEMBER, renderApp } from './helpers';
 
 afterEach(cleanup);
@@ -33,6 +34,36 @@ describe('your own projects', () => {
     expect(within(lineItem('Plan the January campaign')).getByText('Q1 Planning')).toBeTruthy();
     go('#/projects');
     expect(screen.getAllByText('Q1 Planning')).toHaveLength(1);
+  });
+
+  it('editing a line’s words keeps its project as it is, even a retired one', async () => {
+    const { store } = renderApp(MEMBER, '#/today');
+    let id = '';
+    await act(async () => { id = await store.addProject('Old stuff'); });
+    await logTask('Tidy the prospect sheet', { project: 'Old stuff' });
+    await act(async () => { await store.updateProject(id, { active: false }); });
+    fireEvent.click(within(lineItem('Tidy the prospect sheet')).getByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('textbox', { name: 'Line text' }).closest('form') as HTMLElement;
+    fireEvent.input(within(form).getByRole('textbox', { name: 'Line text' }), { target: { value: 'Tidy the prospect sheet again' } });
+    await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Save' })); });
+    await screen.findAllByText('Tidy the prospect sheet again');
+    expect(within(lineItem('Tidy the prospect sheet again')).getByText('Old stuff')).toBeTruthy();
+    let projects: Project[] = [];
+    store.watchProjects((p) => { projects = p; })();
+    expect(projects.find((p) => p.id === id)?.active).toBe(false);
+  });
+
+  it('a refused edit doesn’t add the project typed into it', async () => {
+    const { store } = renderApp(MEMBER, '#/today');
+    await logTask('Call the two new leads');
+    fireEvent.click(within(lineItem('Call the two new leads')).getByRole('button', { name: 'Edit' }));
+    const form = screen.getByRole('textbox', { name: 'Line text' }).closest('form') as HTMLElement;
+    fireEvent.input(within(form).getByRole('textbox', { name: 'Line text' }), { target: { value: 'ab' } });
+    fireEvent.input(within(form).getByRole('combobox', { name: 'Project' }), { target: { value: 'Stray idea' } });
+    await act(async () => { fireEvent.click(within(form).getByRole('button', { name: 'Save' })); });
+    let projects: Project[] = [];
+    store.watchProjects((p) => { projects = p; })();
+    expect(projects.map((p) => p.name)).not.toContain('Stray idea');
   });
 
   it('typing a name you already have reuses that project', async () => {

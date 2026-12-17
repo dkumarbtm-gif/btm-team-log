@@ -6,7 +6,8 @@ import { DIRECTOR, MEMBER, renderApp } from './helpers';
 
 afterEach(cleanup);
 const KARAN = 'member2@btm-financial.com';
-const cards = () => screen.getAllByRole('link', { name: /^Open .*’s page$/ });
+const cards = () => within(screen.getByRole('region', { name: 'People' })).getAllByRole('link');
+const names = () => cards().map((c) => c.querySelector('.dash-card-name')?.textContent);
 const count = (label: string) => Number(within(screen.getByRole('group', { name: label })).getByText(/^\d+$/).textContent);
 
 describe('the Dashboard', () => {
@@ -23,24 +24,27 @@ describe('the Dashboard', () => {
     const chips = screen.getByRole('group', { name: 'Department' });
     expect(within(chips).getAllByRole('button').map((b) => b.textContent)).toEqual(['All', 'Sales', 'No department']);
     fireEvent.click(within(chips).getByRole('button', { name: 'Sales' }));
-    expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual(['Open Karan Shah’s page', 'Open Meera Iyer’s page', 'Open Neha Gupta’s page']);
+    expect(names()).toEqual(['Karan Shah', 'Meera Iyer', 'Neha Gupta']);
   });
 
   it('each card says how the person is doing today and this week, and opens their page', () => {
     renderApp(DIRECTOR, '#/dashboard');
-    const meera = screen.getByRole('link', { name: 'Open Meera Iyer’s page' });
+    const meera = screen.getByRole('link', { name: /^Meera Iyer\b/ });
+    // A screen reader hears the whole card: who, and how they're doing.
+    expect(meera.textContent).toMatch(/Done today: \d+/);
+    expect(screen.getByRole('link', { name: /Meera Iyer.*(Logged today|Not logged yet|Overdue work).*Done today: \d+/ })).toBe(meera);
     expect(meera.getAttribute('href')).toBe('#/person/member1%40btm-financial.com');
     expect(within(meera).getByText('Sales')).toBeTruthy();
     expect(within(meera).getByText(/^(Logged today|Not logged yet|Overdue work)$/)).toBeTruthy();
     expect(within(meera).getByText(/^Done today: \d+$/)).toBeTruthy();
     expect(within(meera).getByRole('meter', { name: /^Days logged this week/ })).toBeTruthy();
-    const vikram = screen.getByRole('link', { name: 'Open Vikram Das’s page' });
+    const vikram = screen.getByRole('link', { name: /^Vikram Das\b/ });
     expect(within(vikram).getByText('Switched off')).toBeTruthy();
   });
 
   it('a team leader sees only their team; members can’t open it', () => {
     renderApp(KARAN, '#/dashboard');
-    expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual(['Open Karan Shah’s page', 'Open Meera Iyer’s page', 'Open Neha Gupta’s page']);
+    expect(names()).toEqual(['Karan Shah', 'Meera Iyer', 'Neha Gupta']);
     expect(within(screen.getByRole('group', { name: 'My team' })).getByRole('link', { name: 'Dashboard' })).toBeTruthy();
     cleanup();
     renderApp(MEMBER, '#/dashboard');

@@ -19,11 +19,14 @@ export function ProjectPicker({ projects, owner, value, onChange }: {
   );
 }
 
-/** The project id for a typed name: none when empty, the old "Other" kept as is, otherwise yours (added if new). */
-export async function projectIdFor(store: Store, name: string, current: string | null = null): Promise<string | null> {
+/**
+ * The project id for a typed name: none when empty; the line's current project when the name is still its
+ * name (so a retired project or the old "Other" stays as it is); otherwise yours, added if new.
+ */
+export async function projectIdFor(store: Store, name: string, current: string | null = null, projects: Project[] = []): Promise<string | null> {
   const n = name.trim();
   if (!n) return null;
-  if (current === 'other' && n === 'Other') return 'other';
+  if (current && n.toLowerCase() === projectNameOf(projects, current).toLowerCase()) return current;
   return store.addProject(n);
 }
 

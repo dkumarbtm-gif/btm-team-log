@@ -77,9 +77,9 @@ export function Dashboard() {
         {departments.map((d) => <button key={d} type="button" aria-pressed={dept === d} onClick={() => setDept(d)}>{d}</button>)}
         {anyWithout && <button type="button" aria-pressed={dept === NONE} onClick={() => setDept(NONE)}>No department</button>}
       </div>
-      <div class="dash-grid">
+      <section class="dash-grid" aria-label="People">
         {shown.map(({ p, status, daysLogged, doneToday }) => (
-          <a key={p.email} class={`dash-card${p.active ? '' : ' dash-card-off'}`} href={href({ name: 'person', email: p.email })} aria-label={`Open ${p.name}’s page`}>
+          <a key={p.email} class={`dash-card${p.active ? '' : ' dash-card-off'}`} href={href({ name: 'person', email: p.email })}>
             <div class="dash-card-head">
               <Avatar person={p} size={48} />
               <div>
@@ -101,7 +101,7 @@ export function Dashboard() {
             </div>
           </a>
         ))}
-      </div>
+      </section>
     </>
   );
 }

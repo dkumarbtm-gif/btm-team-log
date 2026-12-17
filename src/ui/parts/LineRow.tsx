@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { canComment, canManageAssigned, isAssigned } from '../../lib/collab';
 import { daysBetween, formatDay } from '../../lib/dates';
-import { canChangeStatus, canDelete, canEditFully, daysOpen, isOpen, isOverdue, type Status } from '../../lib/items';
+import { canChangeStatus, canDelete, canEditFully, daysOpen, isOpen, isOverdue, textError, type Status } from '../../lib/items';
 import type { Item, Project } from '../../store/types';
 import { plural, projectLabel, useSession, useStore } from '../context';
 import { DETAILS_MAX } from '../../store/checks';
@@ -107,6 +107,7 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
   const [project, setProject] = useState(item.project ?? '');
   // Your own line: the project by name (type a new one to add it to your projects).
   const [projectName, setProjectName] = useState(projectNameOf(projects, item.project));
+  const [projectTouched, setProjectTouched] = useState(false);
   const [details, setDetails] = useState(item.details ?? '');
   const [target, setTarget] = useState(item.target ?? '');
   const [error, setError] = useState('');
@@ -115,10 +116,18 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
     e.preventDefault();
     setError('');
     try {
+      // A project box left alone keeps the line's project as it is.
+      let ownProject = item.project;
+      if (mode === 'own' && words && projectTouched) {
+        // Check the words first, so a refused edit doesn't leave a new project behind.
+        const wrong = textError(text);
+        if (wrong) throw new Error(wrong);
+        ownProject = await projectIdFor(store, projectName, item.project, projects);
+      }
       await store.updateItem(item.id,
         mode === 'manage' ? { text, project: project || null, target: target || null, details }
           : mode === 'status' ? { status }
-            : words ? { text, status, project: await projectIdFor(store, projectName, item.project), target: target || null, details }
+            : words ? { text, status, project: ownProject, target: target || null, details }
               : { status, target: target || null });
       onDone();
     } catch (err) {
@@ -135,7 +144,7 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
         : <span class="line-text" style={{ flex: '1 1 260px' }}>{item.text} <span class="muted small">({note})</span></span>}
       {mode !== 'manage' && <StatusSelect value={status} onChange={setStatus} />}
       {words && mode === 'manage' && <ProjectSelect projects={projects} owner={item.owner} value={project} onChange={setProject} />}
-      {words && mode === 'own' && <ProjectPicker projects={projects} owner={item.owner} value={projectName} onChange={setProjectName} />}
+      {words && mode === 'own' && <ProjectPicker projects={projects} owner={item.owner} value={projectName} onChange={(n) => { setProjectName(n); setProjectTouched(true); }} />}
       {mode !== 'status' && status !== 'done' && (
         <input class="field" type="date" aria-label={mode === 'manage' ? 'Due date' : 'Target date'} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />

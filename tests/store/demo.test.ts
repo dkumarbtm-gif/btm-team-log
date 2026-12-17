@@ -343,6 +343,19 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
 });
 
 describe('departments, personal projects and details (local store)', () => {
+  it('a saved local preview from before personal projects gives other people’s lines their own copy', () => {
+    const mine = week({ owner: MEMBER })[0];
+    const saved = {
+      people: s.listPeople(), comments: [], viewing: MEMBER,
+      items: [{ ...mine, project: 'p-shared' }, { ...mine, id: 'x-owner', owner: OWNER, project: 'p-shared' }],
+      projects: [{ id: 'p-shared', name: 'Website', active: true, order: 1 }],
+    };
+    s = createDemoStore({ now: NOW, storage: { getItem: () => JSON.stringify(saved), setItem: () => {} } as unknown as Storage });
+    const projects = latest<Project[]>((cb) => s.watchProjects(cb));
+    expect(projects.map((p) => [p.owner, p.name])).toEqual([[MEMBER, 'Website']]);
+    expect(week({ owner: MEMBER }).find((i) => i.id === mine.id)!.project).toBe(projects[0].id);
+  });
+
   const KARAN = 'member2@btm-financial.com';
   const NEHA = 'member3@btm-financial.com'; // has never signed in
   const RAVI = 'admin@btm-financial.com';

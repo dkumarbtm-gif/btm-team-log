@@ -49,6 +49,16 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       s.people = s.people.map((p) => ({ ...p, inboxSeenAt: p.inboxSeenAt ?? null, department: p.department ?? null }));
       // Projects were shared before; the ones already here are the owner's.
       s.projects = s.projects.map((p) => ({ ...p, owner: p.owner ?? OWNER }));
+      // A line someone else logged on one keeps it: they get their own copy, as in the database update.
+      const copies = new Map<string, Project>();
+      s.items = s.items.map((i) => {
+        const p = i.project ? s.projects.find((x) => x.id === i.project) : undefined;
+        if (!p || p.owner === i.owner) return i;
+        const key = `${i.owner}|${p.id}`;
+        if (!copies.has(key)) copies.set(key, { ...p, id: `${p.id}~${i.owner}`, owner: i.owner });
+        return { ...i, project: copies.get(key)!.id };
+      });
+      s.projects.push(...copies.values());
       return s;
     } catch { return null; }
   }

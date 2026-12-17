@@ -112,6 +112,30 @@ describe('personal projects', () => {
     await old.migrateRest();
     expect((await old.root('select owner from public.projects'))[0].owner).toBe(OWNER);
   });
+
+  it('lines other people logged on the old shared projects keep them, as their own copy', async () => {
+    const old = await newDb({ before: '20261218' });
+    await old.seedPerson(MEMBER);
+    await old.seedPerson(MEMBER2);
+    await old.root(`insert into public.projects (id, name, active, sort_order) values ('p-web', 'Website', true, 1), ('p-old', 'Old work', false, 2)`);
+    const own = await old.seedItem(OWNER, { project: 'p-web' });
+    const a = await old.seedItem(MEMBER, { project: 'p-web' });
+    const b = await old.seedItem(MEMBER, { project: 'p-web', text: 'Second website line' });
+    const c = await old.seedItem(MEMBER, { project: 'p-old' });
+    const d = await old.seedItem(MEMBER2, { project: 'p-web' });
+    const e = await old.seedItem(MEMBER2, { project: 'other' });
+    await old.migrateRest();
+    const pid = async (id: string) => (await old.root('select project from public.items where id = $1', [id]))[0].project as string;
+    const proj = async (id: string) => (await old.root('select p.owner, p.name, p.active from public.items i join public.projects p on p.id = i.project where i.id = $1', [id]))[0];
+    expect(await pid(own)).toBe('p-web');
+    expect(await proj(a)).toEqual({ owner: MEMBER, name: 'Website', active: true });
+    expect(await pid(b)).toBe(await pid(a));
+    expect(await proj(c)).toEqual({ owner: MEMBER, name: 'Old work', active: false });
+    expect(await proj(d)).toEqual({ owner: MEMBER2, name: 'Website', active: true });
+    expect(await pid(d)).not.toBe(await pid(a));
+    expect(await pid(e)).toBe('other');
+    expect((await old.as(MEMBER, 'select name from public.projects order by name')).map((r) => r.name)).toEqual(['Old work', 'Website']);
+  });
 });
 
 describe('task details', () => {

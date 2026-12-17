@@ -1,6 +1,7 @@
 -- BTM Team Log: departments, adding a person with a team leader, personal projects, task details.
--- Applied on top of 20261217000000_team_log.sql (already live). New function parameters have defaults,
--- so the website that is already published keeps working until the new one goes live.
+-- Applied on top of 20261217000000_team_log.sql (already live). New function parameters have defaults, so
+-- the published website mostly keeps working until the new one goes live; publish straight after applying,
+-- since its project list now shows only the projects people may use.
 
 -- ---- Columns --------------------------------------------------------------------------------------
 alter table public.people add column department text
@@ -9,6 +10,15 @@ alter table public.people add column department text
 -- Projects belong to one person now. Projects already there (the owner's Daily Tracker projects) are theirs.
 alter table public.projects add column owner text;
 update public.projects set owner = btm.owner() where owner is null;
+-- Anyone could tag a line with those shared projects. A line someone else logged keeps its project: that
+-- person gets their own copy of it (same name, order and on/off), and their lines move to the copy.
+insert into public.projects (id, name, active, sort_order, owner)
+select distinct md5(i.owner || '|' || p.id), p.name, p.active, p.sort_order, i.owner
+from public.items i join public.projects p on p.id = i.project
+where i.owner <> p.owner;
+update public.items i set project = md5(i.owner || '|' || i.project)
+from public.projects p
+where p.id = i.project and p.owner <> i.owner;
 alter table public.projects alter column owner set not null;
 create index projects_owner on public.projects (owner);
 
@@ -104,7 +114,7 @@ begin
   if not btm.on_team() then perform btm.deny(); end if;
   select id into existing from public.projects where owner = me and lower(name) = lower(n) limit 1;
   if existing is not null then
-    update public.projects set active = true where id = existing;
+    update public.projects set active = true where id = existing and not active;
     return existing;
   end if;
   insert into public.projects (name, active, sort_order, owner)
