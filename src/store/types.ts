@@ -84,6 +84,8 @@ export interface Project {
   description: string | null;
   /** Up to 5 links, each a label and an http(s) address. */
   links: ProjectLink[];
+  /** Local preview only: the owner has saved details, so the tracker import leaves them alone. */
+  detailsEdited?: boolean;
 }
 
 /** A project as the Daily Tracker import sends it: its "about" and "link" fill empty details. */

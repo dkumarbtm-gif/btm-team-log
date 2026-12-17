@@ -1,3 +1,4 @@
+import { emailPictures, fileBase64 } from './email-pictures';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { inviteEmail } from '../../lib/email';
 import { inviteMailto } from '../../lib/invite';
@@ -8,12 +9,6 @@ import { useAppUrl, useSession, useStore } from '../context';
 
 const base = import.meta.env.BASE_URL;
 
-async function fileBase64(url: string): Promise<string> {
-  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
 
 /**
  * Shows the exact branded invite. With a person it can be sent to them (only on "Send from my Outlook");
@@ -41,8 +36,9 @@ export function InviteDialog({ person, onClose }: { person: Person | null; onClo
     .replace(/cid:btm-sig-photo/g, me.photo ?? '');
 
   useEffect(() => {
-    fileBase64(`${base}brand/btm-logo-ink.png`).then((b) => setLogo(`data:image/png;base64,${b}`)).catch(() => {});
-    fileBase64(`${base}brand/email-ribbons.png`).then((b) => setRibbons(`data:image/png;base64,${b}`)).catch(() => {});
+    const failed = () => setError('Couldn’t load the email’s pictures. Reload the page and try again.');
+    fileBase64(`${base}brand/btm-logo-ink.png`).then((b) => setLogo(`data:image/png;base64,${b}`)).catch(failed);
+    fileBase64(`${base}brand/email-ribbons.png`).then((b) => setRibbons(`data:image/png;base64,${b}`)).catch(failed);
   }, []);
 
   useEffect(() => {
@@ -53,10 +49,7 @@ export function InviteDialog({ person, onClose }: { person: Person | null; onClo
   }, [onClose]);
 
   const inlineFiles = (): InlineFile[] => {
-    const files: InlineFile[] = [{ cid: 'btm-logo', name: 'btm-logo.png', type: 'image/png', base64: logo.split(',')[1] }];
-    if (ribbons) files.push({ cid: 'btm-ribbons', name: 'ribbons.png', type: 'image/png', base64: ribbons.split(',')[1] });
-    if (me.photo) files.push({ cid: 'btm-sig-photo', name: 'photo.jpg', type: 'image/jpeg', base64: me.photo.split(',')[1] });
-    return files;
+    return emailPictures({ logo, ribbons, photo: me.photo });
   };
   const sendTest = async () => {
     setBusy(true);
@@ -107,8 +100,8 @@ export function InviteDialog({ person, onClose }: { person: Person | null; onClo
             ? <a class="small" href={inviteMailto(person, appUrl, me.name)} onClick={() => { void store.markInvited(person.email); }}>Open a plain email instead</a>
             : <span />}
           <div class="toolbar">
-            <button class="btn" onClick={sendTest} disabled={local || busy || !logo}>Send a test to me</button>
-            {person && <button class="btn btn-primary" onClick={send} disabled={local || busy || !logo}>{busy ? 'Sending…' : 'Send from my Outlook'}</button>}
+            <button class="btn" onClick={sendTest} disabled={local || busy || !logo || !ribbons}>Send a test to me</button>
+            {person && <button class="btn btn-primary" onClick={send} disabled={local || busy || !logo || !ribbons}>{busy ? 'Sending…' : 'Send from my Outlook'}</button>}
           </div>
         </div>
         <p class="muted small" style={{ margin: 0 }}>It goes from your own mailbox, with a copy in Sent. Nothing is sent until you click. A test goes only to you, marked [Test].</p>

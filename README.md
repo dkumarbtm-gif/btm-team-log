@@ -80,7 +80,7 @@ brings you straight back, signed in. There's no separate password for this app.
   description (up to 300 characters) and up to 5 links (a label and an https:// address; they open in a
   new tab). Retired projects stay on old lines. Anyone who can see your lines sees your projects' names,
   descriptions and links. For the owner, the Daily Tracker import fills each project's description and
-  link where they're still empty; it never overwrites what you wrote.
+  link where they're still empty, and never again once you've saved that project's details (even cleared them).
 - **Details:** optional, under the line: **Add details** in Log task (up to 1,000 characters, several
   lines). A **Details** link on the line opens them, for everyone who can see the line.
 - **Target date:** optional, for lines that aren't done. A line that isn't done and is past its target
@@ -264,7 +264,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (294 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (297 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

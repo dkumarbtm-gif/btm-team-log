@@ -411,7 +411,8 @@ describe('departments, personal projects and details (local store)', () => {
       { id: 'trk-films', name: 'films', active: true, order: 1, about: 'Tracker words', link: 'https://films.example.com/x' },
       { id: 'trk-it', name: 'IT setup', active: true, order: 2, about: 'Computer setup', link: 'javascript:alert(1)' },
     ], lines: [] });
-    expect(projects().find((p) => p.id === films.id)).toMatchObject({ description: 'My words', links: [{ label: 'films.example.com', url: 'https://films.example.com/x' }] });
+    expect(projects().find((p) => p.id === films.id)).toMatchObject({ description: 'My words', links: [] }); // edited: left alone
+    expect(projects().find((p) => p.id === 'trk-films')).toMatchObject({ description: 'Tracker words', links: [{ label: 'films.example.com', url: 'https://films.example.com/x' }] });
     expect(projects().find((p) => p.owner === OWNER && p.name === 'IT setup')).toMatchObject({ description: 'Computer setup', links: [] });
   });
 

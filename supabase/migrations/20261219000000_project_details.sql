@@ -25,6 +25,8 @@ $$;
 
 alter table public.projects add column description text check (description is null or char_length(description) <= 300);
 alter table public.projects add column links jsonb not null default '[]'::jsonb check (btm.links_ok(links));
+-- Set once the owner saves a description or links (even clearing them): the import then leaves them alone.
+alter table public.projects add column details_edited boolean not null default false;
 
 -- Only a project's owner renames, retires, reorders or describes it.
 create or replace function public.update_project(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
@@ -38,13 +40,15 @@ begin
     active = case when p_patch ? 'active' then (p_patch ->> 'active')::boolean else active end,
     sort_order = case when p_patch ? 'sort_order' then (p_patch ->> 'sort_order')::integer else sort_order end,
     description = case when p_patch ? 'description' then nullif(btrim(p_patch ->> 'description'), '') else description end,
-    links = case when p_patch ? 'links' then btm.clean_links(p_patch -> 'links') else links end
+    links = case when p_patch ? 'links' then btm.clean_links(p_patch -> 'links') else links end,
+    details_edited = details_edited or p_patch ? 'description' or p_patch ? 'links'
   where id = p_id and owner = btm.my_email();
   if not found then perform btm.deny(); end if;
 end $$;
 
 -- The owner's Daily Tracker import: as before, and each tracker project's "about" and "link" fill the
--- description and links of the owner's projects with that id or name, only where still empty.
+-- description and links of the owner's projects with that id or name, only where still empty and never
+-- once the owner has edited them.
 create or replace function public.import_history(p_projects jsonb, p_lines jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me text := btm.my_email();
@@ -67,7 +71,7 @@ begin
              'url', btrim(p ->> 'link'))) as links
     from jsonb_array_elements(p_projects) p
   ) src
-  where pr.owner = me and (pr.id = src.id or lower(pr.name) = src.name)
+  where pr.owner = me and (pr.id = src.id or lower(pr.name) = src.name) and not pr.details_edited
     and (pr.description is null or pr.links = '[]'::jsonb);
   if exists (select 1 from jsonb_array_elements(p_lines) l
              where coalesce(l ->> 'id', '') !~ '^tracker-'

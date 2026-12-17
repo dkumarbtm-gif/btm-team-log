@@ -313,7 +313,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
         if (!state.projects.some((x) => x.id === p.id)) state.projects.push({ ...p, owner: me.email, description: null, links: [] });
       });
       projects.forEach((t) => state.projects
-        .filter((p) => p.owner === me.email && (p.id === t.id || p.name.toLowerCase() === t.name.trim().toLowerCase()))
+        .filter((p) => p.owner === me.email && !p.detailsEdited && (p.id === t.id || p.name.toLowerCase() === t.name.trim().toLowerCase()))
         .forEach((p) => fillFromTracker(p, t.about, t.link)));
       const have = new Set(state.items.map((i) => i.id));
       const fresh = lines.filter((l) => !have.has(l.id));
@@ -355,6 +355,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       if (p.name !== undefined) clean.name = cleanProjectName(p.name);
       if (p.description !== undefined) clean.description = checkProjectDescription(p.description);
       if (p.links !== undefined) clean.links = checkLinks(p.links);
+      if (p.description !== undefined || p.links !== undefined) clean.detailsEdited = true;
       Object.assign(proj, clean);
       changed();
     },

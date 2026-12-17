@@ -71,9 +71,9 @@ describe('the Daily Tracker import fills project details', () => {
     await patch(OWNER, 'growth', { description: 'My words', links: [SITE] });
     await importProjects([{ id: 'growth', name: 'Growth Desk', active: true, order: 1, about: 'Tracker words', link: 'https://other.example.com' }]);
     expect(await details('growth')).toEqual({ description: 'My words', links: [SITE] });
-    await patch(OWNER, 'growth', { links: [] }); // your words stay; only the empty links fill in
+    await patch(OWNER, 'growth', { description: '', links: [] }); // cleared on purpose: stays cleared
     await importProjects([{ id: 'growth', name: 'Growth Desk', active: true, order: 1, about: 'Tracker words', link: 'https://other.example.com' }]);
-    expect(await details('growth')).toEqual({ description: 'My words', links: [{ label: 'other.example.com', url: 'https://other.example.com' }] });
+    expect(await details('growth')).toEqual({ description: null, links: [] });
     await importProjects([{ id: 'films', name: 'Films', active: true, order: 2, about: 'x'.repeat(400), link: 'javascript:alert(1)' }]);
     const films = await details('films');
     expect(films.description).toHaveLength(300);
