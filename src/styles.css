@@ -455,3 +455,30 @@ button, input, select { font: inherit; color: inherit; }
 .project-details-form textarea { resize: vertical; width: 100%; }
 .link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; }
 @media (max-width: 760px) { .link-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Sign-in motion: the headline rises in, shapes float, the knob and dot slide, the dashed
+   connectors draw themselves, sparkles twinkle. The Sign in button is there at once. Still for reduced motion. */
+@keyframes signin-rise { from { opacity: 0; translate: 0 0.4em; } to { opacity: 1; translate: 0 0; } }
+@keyframes signin-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -0.07em; } }
+@keyframes signin-slide { 0%, 40%, 100% { translate: 0 0; } 60%, 85% { translate: var(--slide) 0; } }
+@keyframes signin-draw { from { clip-path: inset(0 100% 100% 0); } to { clip-path: inset(-0.3em); } }
+@keyframes signin-draw-up { from { clip-path: inset(100% 100% 0 0); } to { clip-path: inset(-0.3em); } }
+@keyframes signin-twinkle { 0%, 100% { scale: 1; rotate: 0deg; opacity: 1; } 50% { scale: 0.72; rotate: 25deg; opacity: 0.7; } }
+.signin .hero-line { animation: signin-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.signin .hero-line:nth-child(2) { animation-delay: 0.15s; }
+.signin .hero-line:nth-child(3) { animation-delay: 0.3s; }
+.signin .signin-lead { animation: signin-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
+.signin .shape { animation: signin-float 5s ease-in-out 1s infinite; }
+.signin .hero-line:nth-child(2) .shape { animation-delay: 1.6s; }
+.signin .hero-line:nth-child(3) .shape { animation-delay: 2.2s; }
+.signin .knob { --slide: -0.78em; animation: signin-slide 4.5s ease-in-out 1.2s infinite; }
+.signin .slider-dot { --slide: 0.42em; animation: signin-slide 4.5s ease-in-out 2s infinite; }
+.signin .connector { animation: signin-draw 0.9s ease-out 1s both; }
+.signin .connector-up { animation-name: signin-draw-up; animation-delay: 1.3s; }
+.signin .sparkle { animation: signin-twinkle 3.2s ease-in-out infinite; }
+.signin .s2 { animation-delay: 0.8s; }
+.signin .s3 { animation-delay: 1.6s; }
+.signin .s4 { animation-delay: 2.4s; }
+@media (prefers-reduced-motion: reduce) {
+  .signin *, .signin *::before, .signin *::after { animation: none !important; }
+}
