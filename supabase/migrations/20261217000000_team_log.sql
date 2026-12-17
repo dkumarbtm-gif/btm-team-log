@@ -369,29 +369,45 @@ begin
   return new_id;
 end $$;
 
--- Your own line. In the window anything can change (the date stays in the window); older lines that
--- aren't done change status and target only, so carried-over work can finish; older done lines are
--- frozen. done_date is the India day it's marked done, and clears when it leaves done.
+-- Changing a line. Your own lines: in the window anything can change (the date stays in the window);
+-- older lines that aren't done change status and target only, so carried-over work can finish; older
+-- done lines are frozen. Assigned tasks: the person they were given to changes the status only;
+-- admins and that person's current team leader change the words, project and due date while it isn't
+-- done. done_date is the India day it's marked done, and clears when it leaves done.
 create function public.update_item(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare
   o public.items;
   n public.items;
+  me text := btm.my_email();
+  in_window boolean;
 begin
   if not btm.on_team() then perform btm.deny(); end if;
   if not btm.only_keys(p_patch, array['text', 'status', 'project', 'date', 'target']) then perform btm.invalid('line'); end if;
   select * into o from public.items where id = p_id for update;
   if not found then perform btm.invalid('line'); end if;
-  if o.owner <> btm.my_email() then perform btm.deny(); end if;
   n := o;
   if p_patch ? 'text' then n.text := p_patch ->> 'text'; end if;
   if p_patch ? 'status' then n.status := p_patch ->> 'status'; end if;
   if p_patch ? 'project' then n.project := p_patch ->> 'project'; end if;
   if p_patch ? 'date' then n.date := (p_patch ->> 'date')::date; end if;
   if p_patch ? 'target' then n.target := (p_patch ->> 'target')::date; end if;
-  if n.text is distinct from o.text and char_length(n.text) > btm.max_text() then perform btm.invalid('text'); end if;
-  if not coalesce(btm.in_window(o.date) and btm.in_window(n.date), false)
-     and (o.status = 'done' or n.text is distinct from o.text or n.project is distinct from o.project
-          or n.date is distinct from o.date) then
+  in_window := coalesce(btm.in_window(o.date) and btm.in_window(n.date), false);
+  if o.owner = me then
+    if n.text is distinct from o.text and char_length(n.text) > btm.max_text() then perform btm.invalid('text'); end if;
+    if o.assigned_by is not null
+       and (n.text is distinct from o.text or n.project is distinct from o.project
+            or n.date is distinct from o.date or n.target is distinct from o.target) then
+      perform btm.deny();
+    end if;
+    if not in_window
+       and (o.status = 'done' or n.text is distinct from o.text or n.project is distinct from o.project
+            or n.date is distinct from o.date) then
+      perform btm.deny();
+    end if;
+  elsif o.assigned_by is not null and (btm.is_admin() or btm.leads(o.owner)) then
+    if o.status = 'done' or n.status is distinct from o.status or n.date is distinct from o.date then perform btm.deny(); end if;
+    if n.text is distinct from o.text and char_length(n.text) > 120 then perform btm.invalid('text'); end if;
+  else
     perform btm.deny();
   end if;
   n.done_date := case when n.status <> 'done' then null when o.status <> 'done' then btm.today() else o.done_date end;
@@ -400,16 +416,107 @@ begin
   where id = o.id;
 end $$;
 
--- Your own line, if it's in the window or not done.
+-- Deleting a line: your own, if it's in the window or not done (never a task assigned to you).
+-- Withdrawing a task: admins and the person's current team leader, while it isn't done. Its comments go too.
 create function public.delete_item(p_id text) returns void language plpgsql security definer set search_path = '' as $$
 declare o public.items;
 begin
   if not btm.on_team() then perform btm.deny(); end if;
   select * into o from public.items where id = p_id for update;
   if not found then perform btm.invalid('line'); end if;
-  if o.owner <> btm.my_email() or not (btm.in_window(o.date) or o.status <> 'done') then perform btm.deny(); end if;
+  if o.owner = btm.my_email() then
+    if o.assigned_by is not null or not (btm.in_window(o.date) or o.status <> 'done') then perform btm.deny(); end if;
+  elsif o.assigned_by is not null and (btm.is_admin() or btm.leads(o.owner)) then
+    if o.status = 'done' then perform btm.deny(); end if;
+  else
+    perform btm.deny();
+  end if;
   delete from public.items where id = o.id;
 end $$;
+
+-- ---- Assigned tasks, comments and the Inbox ---------------------------------------------------------
+create function btm.my_name() returns text language sql stable security definer set search_path = '' as
+  $$ select coalesce((select name from public.people where email = btm.my_email()), btm.my_email()) $$;
+
+-- Admins assign to anyone switched on; team leaders to their own team; never to yourself. The task is
+-- a line in the person's log, dated today (India time), planned, marked with who assigned it.
+create function public.assign_task(p_to text, p_text text, p_project text, p_target date) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  t public.people;
+  new_id text;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  select * into t from public.people where email = lower(btrim(p_to));
+  if not found or not t.active or t.email = btm.my_email() or not (btm.is_admin() or btm.leads(t.email)) then
+    perform btm.deny();
+  end if;
+  if char_length(p_text) > 120 then perform btm.invalid('text'); end if;
+  insert into public.items (owner, text, status, project, date, target, assigned_by, assigned_by_name)
+  values (t.email, p_text, 'planned', p_project, btm.today(), p_target, btm.my_email(), btm.my_name())
+  returning id into new_id;
+  update public.people set has_history = true where email = t.email and not has_history;
+  return new_id;
+end $$;
+
+-- Comments: the line's owner, their current team leader and admins write; anyone who can see the
+-- line reads (Directors read only, except on their own lines). Up to 500 characters.
+create function public.add_comment(p_item text, p_body text) returns text language plpgsql security definer set search_path = '' as $$
+declare
+  o public.items;
+  new_id text;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  select * into o from public.items where id = p_item for update;
+  if not found then perform btm.invalid('line'); end if;
+  if not (o.owner = btm.my_email() or btm.is_admin() or btm.leads(o.owner)) then perform btm.deny(); end if;
+  insert into public.comments (item_id, author, author_name, body)
+  values (o.id, btm.my_email(), btm.my_name(), btrim(p_body))
+  returning id into new_id;
+  update public.items set comment_count = comment_count + 1 where id = o.id;
+  return new_id;
+end $$;
+
+-- Only the author deletes a comment; nobody edits one.
+create function public.delete_comment(p_id text) returns void language plpgsql security definer set search_path = '' as $$
+declare c public.comments;
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  select * into c from public.comments where id = p_id;
+  if not found then perform btm.invalid('comment'); end if;
+  if c.author <> btm.my_email() then perform btm.deny(); end if;
+  delete from public.comments where id = c.id;
+  update public.items set comment_count = greatest(comment_count - 1, 0) where id = c.item_id;
+end $$;
+
+create function public.mark_inbox_seen() returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  update public.people set inbox_seen_at = btm.now() where email = btm.my_email();
+end $$;
+
+-- New since you last opened the Inbox: tasks assigned to you, and comments by others on your lines or
+-- on lines where you've commented. Newest first, at most 50. Runs with your own reading rights.
+create function public.inbox() returns setof jsonb language sql stable security invoker set search_path = '' as $$
+  with me as (
+    select btm.my_email() as email,
+           (select p.inbox_seen_at from public.people p where p.email = btm.my_email()) as seen
+  )
+  select x.e from (
+    select jsonb_build_object('kind', 'task', 'at', i.created_at, 'item', to_jsonb(i), 'comment', null) as e, i.created_at as at
+    from public.items i, me
+    where i.owner = me.email and i.assigned_by is not null and i.assigned_by <> me.email
+      and (me.seen is null or i.created_at > me.seen)
+    union all
+    select jsonb_build_object('kind', 'comment', 'at', c.created_at, 'item', to_jsonb(i), 'comment', to_jsonb(c)), c.created_at
+    from public.comments c join public.items i on i.id = c.item_id, me
+    where c.author <> me.email and (me.seen is null or c.created_at > me.seen)
+      and (i.owner = me.email
+           or exists (select 1 from public.comments mine where mine.item_id = i.id and mine.author = me.email))
+  ) x
+  order by x.at desc
+  limit 50
+$$;
 
 -- ---- Who may call the functions -------------------------------------------------------------------
 -- Supabase lets everyone run new functions by default; only signed-in people may run these.
