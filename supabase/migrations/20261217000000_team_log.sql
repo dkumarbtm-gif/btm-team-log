@@ -169,3 +169,184 @@ grant select on public.people, public.items, public.projects, public.comments to
 
 -- Live updates in the app.
 alter publication supabase_realtime add table public.people, public.items, public.projects, public.comments;
+
+-- ---- Writing --------------------------------------------------------------------------------------
+-- Every write is one of these functions. They run as the table owner (security definer) after
+-- checking who is asking. Refusals raise 42501 (not allowed) or 22023 (not valid); the app checks
+-- first, so people normally see its plain-English message instead.
+create function btm.deny() returns void language plpgsql set search_path = '' as
+  $$ begin raise exception 'Not allowed.' using errcode = '42501'; end $$;
+create function btm.invalid(what text) returns void language plpgsql set search_path = '' as
+  $$ begin raise exception 'Not valid: %', what using errcode = '22023'; end $$;
+-- The patch is an object whose keys are all in `allowed`.
+create function btm.only_keys(p jsonb, allowed text[]) returns boolean language sql immutable set search_path = '' as $$
+  select jsonb_typeof(p) = 'object' and not exists (select 1 from jsonb_object_keys(p) k where k <> all (allowed))
+$$;
+
+-- On every sign-in: creates the owner's record the first time, and stamps the sign-in time for
+-- anyone on the team. Does nothing for people who aren't on the team.
+create function public.ensure_me() returns void language plpgsql security definer set search_path = '' as $$
+declare
+  me text := btm.my_email();
+  nm text := left(coalesce(nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'full_name'), ''),
+                           nullif(btrim(auth.jwt() -> 'user_metadata' ->> 'name'), ''), 'Owner'), 80);
+begin
+  if not btm.via_microsoft() then perform btm.deny(); end if;
+  if me = btm.owner() then
+    insert into public.people (email, name, admin, active, added_by) values (me, nm, true, true, me)
+    on conflict (email) do nothing;
+  end if;
+  update public.people set last_sign_in_at = btm.now() where email = me and active;
+end $$;
+
+-- Each person: their own name, job title, phone and photo.
+create function public.update_profile(p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not btm.on_team() then perform btm.deny(); end if;
+  if not btm.only_keys(p_patch, array['name', 'title', 'phone', 'photo']) then perform btm.invalid('profile'); end if;
+  update public.people set
+    name = case when p_patch ? 'name' then p_patch ->> 'name' else name end,
+    title = case when p_patch ? 'title' then p_patch ->> 'title' else title end,
+    phone = case when p_patch ? 'phone' then p_patch ->> 'phone' else phone end,
+    photo = case when p_patch ? 'photo' then p_patch ->> 'photo' else photo end
+  where email = btm.my_email();
+  if not found then perform btm.deny(); end if;
+end $$;
+
+-- Admins add people. New people start as plain members, unless the owner adds them as admin or Director.
+create function public.add_person(p_email text, p_name text, p_admin boolean, p_director boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  if (coalesce(p_admin, false) or coalesce(p_director, false)) and not btm.is_owner() then perform btm.deny(); end if;
+  insert into public.people (email, name, admin, director, active, added_by)
+  values (lower(btrim(p_email)), btrim(p_name), coalesce(p_admin, false), coalesce(p_director, false), true, btm.my_email());
+end $$;
+
+-- Admins change name, roles, on/off and team leader. Roles are given only after the person's first
+-- sign-in (unless by the owner). A new leader must be switched on and have signed in; lead_since is
+-- stamped whenever the leader changes. The owner always stays switched on and admin.
+create function public.update_person(p_email text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
+declare
+  t public.people;
+  leader public.people;
+  new_lead text;
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  if not btm.only_keys(p_patch, array['name', 'admin', 'director', 'active', 'lead']) then perform btm.invalid('person'); end if;
+  select * into t from public.people where email = lower(p_email) for update;
+  if not found then perform btm.invalid('person'); end if;
+  if t.email = btm.owner()
+     and ((p_patch ? 'active' and (p_patch ->> 'active')::boolean is distinct from true)
+          or (p_patch ? 'admin' and (p_patch ->> 'admin')::boolean is distinct from true)) then
+    perform btm.deny();
+  end if;
+  if ((p_patch ? 'admin' and coalesce((p_patch ->> 'admin')::boolean, false) and not t.admin)
+      or (p_patch ? 'director' and coalesce((p_patch ->> 'director')::boolean, false) and not t.director))
+     and t.last_sign_in_at is null and not btm.is_owner() then
+    perform btm.deny();
+  end if;
+  update public.people set
+    name = case when p_patch ? 'name' then btrim(p_patch ->> 'name') else name end,
+    admin = case when p_patch ? 'admin' then (p_patch ->> 'admin')::boolean else admin end,
+    director = case when p_patch ? 'director' then (p_patch ->> 'director')::boolean else director end,
+    active = case when p_patch ? 'active' then (p_patch ->> 'active')::boolean else active end
+  where email = t.email;
+  if p_patch ? 'lead' then
+    new_lead := lower(p_patch ->> 'lead');
+    if new_lead is null then
+      update public.people set lead = null, lead_name = null, lead_since = null where email = t.email;
+    elsif new_lead is distinct from t.lead then
+      select * into leader from public.people where email = new_lead;
+      if not found or not leader.active or leader.last_sign_in_at is null or leader.email = t.email then
+        perform btm.deny();
+      end if;
+      update public.people set lead = leader.email, lead_name = leader.name, lead_since = btm.now() where email = t.email;
+    end if;
+  end if;
+end $$;
+
+-- Only people with no log lines (added by mistake); others are switched off instead. Removing someone
+-- also clears them as leader of anyone who names them.
+create function public.remove_person(p_email text) returns void language plpgsql security definer set search_path = '' as $$
+declare t public.people;
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  select * into t from public.people where email = lower(p_email);
+  if not found or t.email = btm.owner() or t.has_history then perform btm.deny(); end if;
+  update public.people set lead = null, lead_name = null, lead_since = null where lead = t.email;
+  delete from public.people where email = t.email;
+end $$;
+
+create function public.mark_invited(p_email text) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  update public.people set invited_at = btm.now() where email = lower(p_email);
+  if not found then perform btm.invalid('person'); end if;
+end $$;
+
+create function public.add_project(p_name text) returns text language plpgsql security definer set search_path = '' as $$
+declare new_id text;
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  insert into public.projects (name, active, sort_order)
+  values (btrim(p_name), true, (select coalesce(max(sort_order), 0) + 1 from public.projects))
+  returning id into new_id;
+  return new_id;
+end $$;
+
+create function public.update_project(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not btm.is_admin() then perform btm.deny(); end if;
+  if not btm.only_keys(p_patch, array['name', 'active', 'sort_order']) then perform btm.invalid('project'); end if;
+  update public.projects set
+    name = case when p_patch ? 'name' then btrim(p_patch ->> 'name') else name end,
+    active = case when p_patch ? 'active' then (p_patch ->> 'active')::boolean else active end,
+    sort_order = case when p_patch ? 'sort_order' then (p_patch ->> 'sort_order')::integer else sort_order end
+  where id = p_id;
+  if not found then perform btm.invalid('project'); end if;
+end $$;
+
+-- The owner brings in their Daily Tracker history. Lines keep their tracker-… names, so running it
+-- again adds nothing; earlier Up next lines (tracker-next-…) no longer in the list and still open are
+-- marked done today. Never dated in the future.
+create function public.import_history(p_projects jsonb, p_lines jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  me text := btm.my_email();
+  n_lines integer := jsonb_array_length(p_lines);
+  n_added integer;
+  n_closed integer;
+begin
+  if not btm.is_owner() then perform btm.deny(); end if;
+  insert into public.projects (id, name, active, sort_order)
+    select p ->> 'id', p ->> 'name', coalesce((p ->> 'active')::boolean, true), coalesce((p ->> 'order')::integer, 0)
+    from jsonb_array_elements(p_projects) p
+  on conflict (id) do nothing;
+  if exists (select 1 from jsonb_array_elements(p_lines) l
+             where coalesce(l ->> 'id', '') !~ '^tracker-'
+                or (l ->> 'date')::date > btm.today()
+                or (l ->> 'doneDate')::date > btm.today()) then
+    perform btm.invalid('line');
+  end if;
+  with added as (
+    insert into public.items (id, owner, text, status, project, date, target, done_date)
+    select l ->> 'id', me, l ->> 'text', l ->> 'status', l ->> 'project', (l ->> 'date')::date,
+           (l ->> 'target')::date, (l ->> 'doneDate')::date
+    from jsonb_array_elements(p_lines) l
+    on conflict (id) do nothing
+    returning 1)
+  select count(*) into n_added from added;
+  with closed as (
+    update public.items set status = 'done', done_date = btm.today(), updated_at = btm.now()
+    where owner = me and id like 'tracker-next-%' and status <> 'done'
+      and id not in (select l ->> 'id' from jsonb_array_elements(p_lines) l)
+    returning 1)
+  select count(*) into n_closed from closed;
+  if n_added > 0 then update public.people set has_history = true where email = me; end if;
+  return jsonb_build_object('added', n_added, 'skipped', n_lines - n_added, 'closed', n_closed);
+end $$;
+
+-- ---- Who may call the functions -------------------------------------------------------------------
+-- Supabase lets everyone run new functions by default; only signed-in people may run these.
+revoke all on all functions in schema public from public, anon, authenticated;
+grant execute on all functions in schema public to authenticated;

@@ -108,12 +108,17 @@ export async function newDb(): Promise<Db> {
   return db;
 }
 
-/** The promise is refused by the database (any error). Returns the error message. */
+/**
+ * The promise is refused by the database. Returns the error message. A call to a function that
+ * doesn't exist (or a typo in the test's SQL) is not a refusal: it fails the test.
+ */
 export async function refused(p: Promise<unknown>): Promise<string> {
   try {
     await p;
   } catch (e) {
-    return (e as Error).message;
+    const message = (e as Error).message;
+    if (/does not exist|syntax error/.test(message)) throw e;
+    return message;
   }
   throw new Error('Expected the database to refuse this, but it was allowed.');
 }
