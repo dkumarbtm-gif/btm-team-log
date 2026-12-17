@@ -2,6 +2,7 @@
 // whichever store is in use. firestore.rules enforces the same things on the server.
 import { isBtmEmail, normEmail, OWNER } from '../lib/access';
 import { inWindow } from '../lib/dates';
+import { canAssign, isAssigned } from '../lib/collab';
 import { canChangeStatus, canDelete, canEditFully, cleanText, STATUSES, textError } from '../lib/items';
 import type { InAccess, Item, ItemPatch, NewItem, Person } from './types';
 
@@ -43,13 +44,24 @@ export const MSG = {
   notYet: 'They need to sign in once before they can be made admin or Director.',
   startAsMember: 'New people start as members. Only the owner can add someone as admin or Director straight away.',
   denied: 'You don’t have permission to do that. If you think you should, ask an admin.',
+  assignWho: 'You can assign tasks only to your own team.',
+  assignSelf: 'Add it to your own day instead.',
+  assignOff: 'That person is switched off.',
+  assignedOnly: 'This task was assigned to you, so only its status can change.',
+  assignedNoDelete: 'This task was assigned to you, so it can’t be deleted. Ask whoever assigned it.',
+  assignedDone: 'This task is done, so it can’t be changed or withdrawn.',
+  commentWho: 'Only the person, their team leader and admins can comment here.',
+  commentLength: 'Write a comment of up to 500 characters.',
+  commentNotYours: 'You can delete only your own comments.',
+  commentGone: 'That comment no longer exists.',
+  mailAllow: 'Microsoft will ask you to allow sending from your Outlook. Then click Send again.',
   loadFailed: 'Some of the team log couldn’t load. Check your internet connection and reload the page. If the app was only just set up, the database can need a few minutes to get ready.',
 } as const;
 
 const fail = (m: string): never => { throw new Error(m); };
 
 /** A new line, cleaned, with its doneDate. */
-export function checkNewItem(n: NewItem, today: string): Omit<Item, 'id' | 'owner' | 'createdAt' | 'updatedAt'> {
+export function checkNewItem(n: NewItem, today: string): Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'doneDate'> {
   const err = textError(n.text);
   if (err) fail(err);
   if (!STATUSES.includes(n.status)) fail(MSG.status);
@@ -175,4 +187,52 @@ export function checkProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' 
     out.photo = p.photo;
   }
   return out;
+}
+
+/** An assigned task, cleaned; refuses with the reason when this person can't assign it to `to`. */
+export function checkAssign(access: InAccess, team: Person[], to: Person | null, t: { text: string; project: string | null; target: string | null }): { text: string; project: string | null; target: string | null } {
+  if (!to) fail(MSG.noPerson);
+  if (to!.email === access.email) fail(MSG.assignSelf);
+  if (!to!.active) fail(MSG.assignOff);
+  if (!canAssign(access, team, to!)) fail(MSG.assignWho);
+  const err = textError(t.text);
+  if (err) fail(err);
+  return { text: cleanText(t.text), project: t.project, target: t.target };
+}
+
+/** The person an assigned task was given to may change its status only (with the usual old-line rules). */
+export function planAssignedOwnUpdate(item: Item, p: ItemPatch, today: string): Partial<Item> {
+  const changes = planItemUpdate(item, p, today);
+  if ('text' in changes || 'project' in changes || 'date' in changes || 'target' in changes) fail(MSG.assignedOnly);
+  return changes;
+}
+
+/** Admins and the person's leader change an open assigned task's words, project and due date only. */
+export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> {
+  if (item.status === 'done') fail(MSG.assignedDone);
+  const next: Partial<Item> = {};
+  if (p.text !== undefined && cleanText(p.text) !== item.text) {
+    const err = textError(p.text);
+    if (err) fail(err);
+    next.text = cleanText(p.text);
+  }
+  if (p.project !== undefined && p.project !== item.project) next.project = p.project;
+  if (p.target !== undefined && p.target !== item.target) next.target = p.target;
+  if ((p.status !== undefined && p.status !== item.status) || (p.date !== undefined && p.date !== item.date)) fail(MSG.denied);
+  return next;
+}
+
+/** Deleting: your own line (never a task assigned to you), or withdrawing an open task you manage. */
+export function checkOwnDelete(item: Item, today: string): void {
+  if (isAssigned(item)) fail(MSG.assignedNoDelete);
+  checkDelete(item, today);
+}
+
+export const COMMENT_MAX = 500;
+
+/** A comment, trimmed: 1 to 500 characters. */
+export function checkComment(body: string): string {
+  const b = body.trim();
+  if (!b || b.length > COMMENT_MAX) fail(MSG.commentLength);
+  return b;
 }

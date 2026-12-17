@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canChangeStatus, canDelete, canEditFully, cleanText, daysOpen, isOpen, isOverdue, linesForDay, STATUS_LABEL, textError } from '../../src/lib/items';
 import type { Item } from '../../src/store/types';
 
-const line = (o: Partial<Item>): Item => ({ id: '1', owner: 'a@btm-financial.com', text: 'x x x', status: 'progress', project: null, date: '2026-12-01', target: null, doneDate: null, createdAt: 0, updatedAt: 0, ...o });
+const line = (o: Partial<Item>): Item => ({ id: '1', owner: 'a@btm-financial.com', text: 'x x x', status: 'progress', project: null, date: '2026-12-01', target: null, doneDate: null, createdAt: 0, updatedAt: 0, assignedBy: null, assignedByName: null, commentCount: 0, ...o });
 
 describe('line text', () => {
   it('collapses pasted multi-line and padded text to one line', () => {

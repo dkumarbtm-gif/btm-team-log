@@ -27,6 +27,8 @@ export interface Person {
   title: string | null;
   phone: string | null;
   photo: string | null;
+  /** When they last opened their Inbox. */
+  inboxSeenAt: number | null;
 }
 
 /** One line in someone's log. Dates are India-time `YYYY-MM-DD`. */
@@ -41,7 +43,26 @@ export interface Item {
   doneDate: string | null;
   createdAt: number;
   updatedAt: number;
+  /** Set when an admin or team leader assigned this line to its owner. */
+  assignedBy: string | null;
+  assignedByName: string | null;
+  commentCount: number;
 }
+
+/** A comment on a line. Anyone who can see the line reads it; its owner, their leader and admins write. */
+export interface Comment {
+  id: string;
+  itemId: string;
+  author: string;
+  authorName: string;
+  body: string;
+  createdAt: number;
+}
+
+/** New since the person last opened their Inbox: a task assigned to them, or a comment by someone else. */
+export type InboxEntry =
+  | { kind: 'task'; at: number; item: Item }
+  | { kind: 'comment'; at: number; item: Item; comment: Comment };
 
 export interface Project {
   id: string;
@@ -66,11 +87,11 @@ export type ItemPatch = Partial<Pick<Item, 'text' | 'status' | 'project' | 'date
 export type Unsub = () => void;
 
 /**
- * Everything the screens need. Two implementations: the demo store (sample data, this Mac only)
- * and the Firebase store. Every rejected action throws an Error whose message is shown as is.
+ * Everything the screens need. Two implementations: the demo store (this Mac only) and the Supabase
+ * store. Every rejected action throws an Error whose message is shown as is.
  */
 export interface Store {
-  mode: 'demo' | 'firebase';
+  mode: 'demo' | 'supabase';
   /** Today's India date, from the store's clock. */
   today(): string;
   onSession(cb: (s: Session) => void): Unsub;
@@ -89,8 +110,20 @@ export interface Store {
   watchPeople(cb: (people: Person[]) => void): Unsub;
   watchProjects(cb: (projects: Project[]) => void): Unsub;
   addItem(n: NewItem): Promise<void>;
+  /** Your own line; or, for admins and the person's current leader, the words, project and due date of an open assigned task. */
   updateItem(id: string, p: ItemPatch): Promise<void>;
+  /** Your own line; or withdraw an open assigned task (admins and the person's current leader). */
   deleteItem(id: string): Promise<void>;
+  /** Admins (anyone switched on) and team leaders (their team): a planned line in that person's log, dated today. */
+  assignTask(t: { to: string; text: string; project: string | null; target: string | null }): Promise<void>;
+  /** A line's comments, oldest first. Only for lines you can see. */
+  watchComments(itemId: string, cb: (comments: Comment[]) => void): Unsub;
+  addComment(itemId: string, body: string): Promise<void>;
+  /** Your own comments only. */
+  deleteComment(id: string): Promise<void>;
+  /** New tasks for you and others' comments on your lines or lines you commented on, newest first. */
+  watchInbox(cb: (entries: InboxEntry[]) => void): Unsub;
+  markInboxSeen(): Promise<void>;
   /** The signed-in person's own profile. */
   updateProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' | 'photo'>>): Promise<void>;
   addPerson(p: { email: string; name: string; admin: boolean; director: boolean }): Promise<void>;

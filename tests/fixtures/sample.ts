@@ -28,7 +28,7 @@ const WORK: Array<[string, string]> = [
 export function demoData(today: string, now: number): { people: Person[]; items: Item[]; projects: Project[] } {
   const loggers = DEMO_PEOPLE.filter((p) => p.email !== 'member3@btm-financial.com').map((p) => p.email);
   const people: Person[] = DEMO_PEOPLE.map((p) => ({
-    ...p, title: null, phone: null, photo: null, addedAt: now - 75 * 86400000, addedBy: OWNER, invitedAt: null,
+    ...p, title: null, phone: null, photo: null, inboxSeenAt: null, addedAt: now - 75 * 86400000, addedBy: OWNER, invitedAt: null,
     lastSignInAt: loggers.includes(p.email) ? now - 86400000 : null, hasHistory: loggers.includes(p.email),
     // Karan Shah leads Meera Iyer and Neha Gupta.
     ...(p.email === 'member1@btm-financial.com' || p.email === 'member3@btm-financial.com'
@@ -41,7 +41,8 @@ export function demoData(today: string, now: number): { people: Person[]; items:
     n++;
     items.push({
       id: `d${n}`, owner, text, status, project, date, target: null,
-      doneDate: status === 'done' ? date : null, createdAt: now - (1000 - n) * 60000, updatedAt: now, ...o,
+      doneDate: status === 'done' ? date : null, createdAt: now - (1000 - n) * 60000, updatedAt: now,
+      assignedBy: null, assignedByName: null, commentCount: 0, ...o,
     });
   };
   const days = [...weekDays(addDays(today, -7)), ...weekDays(today)].filter((d) => d <= today && !isWeekend(d));

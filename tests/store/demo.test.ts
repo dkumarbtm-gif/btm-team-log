@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createDemoStore } from '../../src/store/demo';
 import { demoData } from '../fixtures/sample';
 import { OWNER } from '../../src/lib/access';
-import type { Item, Person, Project, Session } from '../../src/store/types';
+import type { Comment, InboxEntry, Item, Person, Project, Session } from '../../src/store/types';
 
 const NOW = () => new Date('2026-12-18T06:00:00Z'); // 11:30 in India, Friday 18 Dec 2026
 const MEMBER = 'member1@btm-financial.com';
@@ -222,5 +222,122 @@ describe('demo store', () => {
   it('turns away a switched-off person', () => {
     s.viewAs('off@btm-financial.com');
     expect(session()).toEqual({ status: 'out', reason: 'switched-off', email: 'off@btm-financial.com' });
+  });
+});
+
+describe('assigned tasks, comments and the Inbox (local store)', () => {
+  const KARAN = 'member2@btm-financial.com';
+  const NEHA = 'member3@btm-financial.com';
+  const RAVI = 'admin@btm-financial.com';
+  const comments = (itemId: string) => latest<Comment[]>((cb) => s.watchComments(itemId, cb));
+  const inbox = () => latest<InboxEntry[]>((cb) => s.watchInbox(cb));
+  const assigned = async (by = KARAN, text = 'Review the Q4 numbers') => {
+    s.viewAs(by);
+    await s.assignTask({ to: MEMBER, text, project: 'p1', target: '2026-12-22' });
+    s.viewAs(MEMBER);
+    return week().find((i) => i.text === text)!;
+  };
+
+  it('Karan assigns Meera a task; it is in her day, planned, marked From Karan Shah', async () => {
+    const t = await assigned();
+    expect(t).toMatchObject({
+      owner: MEMBER, status: 'planned', date: '2026-12-18', project: 'p1', target: '2026-12-22',
+      assignedBy: KARAN, assignedByName: 'Karan Shah', commentCount: 0, doneDate: null,
+    });
+  });
+
+  it('refuses assigning outside your team, to yourself, to someone switched off, or as a member or Director', async () => {
+    const task = (to: string) => s.assignTask({ to, text: 'Prepare the client deck', project: null, target: null });
+    s.viewAs(KARAN);
+    await expect(task(DIRECTOR)).rejects.toThrow('You can assign tasks only to your own team.');
+    await expect(task(KARAN)).rejects.toThrow('Add it to your own day instead.');
+    s.viewAs(RAVI);
+    await expect(task('off@btm-financial.com')).rejects.toThrow('That person is switched off.');
+    await expect(s.assignTask({ to: MEMBER, text: 'ab', project: null, target: null })).rejects.toThrow('Write at least 3 characters.');
+    s.viewAs(MEMBER);
+    await expect(task(NEHA)).rejects.toThrow('You can assign tasks only to your own team.');
+    s.viewAs(DIRECTOR);
+    await expect(task(MEMBER)).rejects.toThrow('You can assign tasks only to your own team.');
+  });
+
+  it('the assignee changes only the status, and cannot delete the task', async () => {
+    const t = await assigned();
+    await expect(s.updateItem(t.id, { text: 'Meera rewords her task' })).rejects.toThrow('This task was assigned to you, so only its status can change.');
+    await expect(s.updateItem(t.id, { target: '2026-12-30' })).rejects.toThrow('This task was assigned to you, so only its status can change.');
+    await expect(s.deleteItem(t.id)).rejects.toThrow('This task was assigned to you, so it can’t be deleted. Ask whoever assigned it.');
+    await s.updateItem(t.id, { status: 'done' });
+    expect(week().find((i) => i.id === t.id)).toMatchObject({ status: 'done', doneDate: '2026-12-18' });
+  });
+
+  it('the leader edits and withdraws an open task, with its comments; not once it is done', async () => {
+    const t = await assigned();
+    s.viewAs(KARAN);
+    await s.updateItem(t.id, { text: 'Review the Q3 and Q4 numbers', target: '2026-12-23' });
+    await s.addComment(t.id, 'Start with Q4');
+    s.viewAs(NEHA);
+    await expect(s.deleteItem(t.id)).rejects.toThrow('You can only change your own lines.');
+    s.viewAs(RAVI);
+    await s.deleteItem(t.id);
+    s.viewAs(MEMBER);
+    expect(week().find((i) => i.id === t.id)).toBeUndefined();
+    expect(inbox()).toEqual([]);
+
+    const t2 = await assigned(KARAN, 'Book the venue for January');
+    await s.updateItem(t2.id, { status: 'done' });
+    s.viewAs(KARAN);
+    await expect(s.updateItem(t2.id, { text: 'Too late to change it' })).rejects.toThrow('This task is done, so it can’t be changed or withdrawn.');
+    await expect(s.deleteItem(t2.id)).rejects.toThrow('This task is done, so it can’t be changed or withdrawn.');
+  });
+
+  it('comments: the owner, their leader and admins write; Directors read; counts follow; only the author deletes', async () => {
+    s.viewAs(MEMBER);
+    const line = week()[0];
+    await s.addComment(line.id, '  Done, see the shared folder  ');
+    s.viewAs(KARAN);
+    await s.addComment(line.id, 'Thanks, looks good');
+    s.viewAs(DIRECTOR);
+    await expect(s.addComment(line.id, 'Directors read only')).rejects.toThrow('Only the person, their team leader and admins can comment here.');
+    expect(comments(line.id).map((c) => [c.authorName, c.body])).toEqual([['Meera Iyer', 'Done, see the shared folder'], ['Karan Shah', 'Thanks, looks good']]);
+    expect(week().find((i) => i.id === line.id)?.commentCount).toBe(2);
+    s.viewAs(MEMBER);
+    await expect(s.addComment(line.id, '   ')).rejects.toThrow('Write a comment of up to 500 characters.');
+    await expect(s.addComment(line.id, 'x'.repeat(501))).rejects.toThrow('Write a comment of up to 500 characters.');
+    const karans = comments(line.id)[1];
+    await expect(s.deleteComment(karans.id)).rejects.toThrow('You can delete only your own comments.');
+    s.viewAs(KARAN);
+    await s.deleteComment(karans.id);
+    expect(comments(line.id)).toHaveLength(1);
+    expect(week().find((i) => i.id === line.id)?.commentCount).toBe(1);
+    s.viewAs(NEHA);
+    expect(() => s.watchComments(line.id, () => {})).toThrow('You can only see your own log.');
+  });
+
+  it('the Inbox lists new tasks and others’ comments until it is marked seen', async () => {
+    const t = await assigned();
+    s.viewAs(KARAN);
+    await s.addComment(t.id, 'Start with Q4');
+    s.viewAs(MEMBER);
+    await s.addComment(t.id, 'On it');
+    expect(inbox().map((e) => (e.kind === 'comment' ? `comment: ${e.comment.body}` : `task: ${e.item.text}`)))
+      .toEqual(['comment: Start with Q4', 'task: Review the Q4 numbers']);
+    s.viewAs(KARAN);
+    expect(inbox().map((e) => e.kind === 'comment' && e.comment.body)).toEqual(['On it']);
+    s.viewAs(MEMBER);
+    await s.markInboxSeen();
+    expect(inbox()).toEqual([]);
+    s.viewAs(KARAN);
+    await s.addComment(t.id, 'Thanks');
+    s.viewAs(MEMBER);
+    expect(inbox().map((e) => e.kind === 'comment' && e.comment.body)).toEqual(['Thanks']);
+  });
+
+  it('a saved local preview from before comments existed still loads', () => {
+    const saved = { people: [{ ...me(), inboxSeenAt: undefined }], items: [{ ...week()[0], assignedBy: undefined, assignedByName: undefined, commentCount: undefined }], projects: [], viewing: OWNER };
+    const storage = { getItem: () => JSON.stringify(saved), setItem: () => {} } as unknown as Storage;
+    s = createDemoStore({ now: NOW, storage });
+    const line = latest<Item[]>((cb) => s.watchOpen({}, cb)).concat(week())[0];
+    expect(line).toMatchObject({ assignedBy: null, assignedByName: null, commentCount: 0 });
+    expect(comments(line.id)).toEqual([]);
+    expect(inbox()).toEqual([]);
   });
 });

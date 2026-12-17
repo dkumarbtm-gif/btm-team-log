@@ -1,37 +1,54 @@
-// Demo store: sample data held in memory (and in this browser's localStorage), for trying the app
-// on this Mac before Firebase is set up. It applies the same rules as firestore.rules.
+// Local preview store: data held in memory (and in this browser's localStorage), for trying the app
+// on this Mac before Supabase is set up. It applies the same rules as the database.
 import { normEmail, OWNER, resolveAccess } from '../lib/access';
 import { istToday } from '../lib/dates';
+import { canComment, canManageAssigned, isAssigned } from '../lib/collab';
 import { isOpen } from '../lib/items';
-import { checkDelete, checkLead, checkNewItem, checkProfile, checkNewPerson, checkPersonUpdate, checkRemove, cleanProjectName, MSG, planItemUpdate, scopeFor, teamOf, type Scope } from './checks';
-import type { InAccess, Item, ItemPatch, NewItem, Person, Project, Session, Store, Unsub } from './types';
+import {
+  checkAssign, checkComment, checkLead, checkNewItem, checkOwnDelete, checkProfile, checkNewPerson, checkPersonUpdate, checkRemove, cleanProjectName, MSG,
+  planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
+} from './checks';
+import type { Comment, InAccess, InboxEntry, Item, ItemPatch, NewItem, Person, Project, Session, Store, Unsub } from './types';
 
 const KEY = 'btm-team-log-local';
 
 type Seed = (today: string, now: number) => { people: Person[]; items: Item[]; projects: Project[] };
 
-/** On this Mac, before Firebase is set up: just the owner, with an empty log. */
+/** On this Mac, before Supabase is set up: just the owner, with an empty log. */
 export const ownerOnly: Seed = (_today, now) => ({
   people: [{
     email: OWNER, name: 'Deepak Kumar', admin: true, director: false, active: true, addedAt: now, addedBy: OWNER,
     invitedAt: null, lastSignInAt: now, hasHistory: false, lead: null, leadName: null, leadSince: null,
-    title: null, phone: null, photo: null,
+    title: null, phone: null, photo: null, inboxSeenAt: null,
   }],
   items: [],
   projects: [],
 });
-type State = { people: Person[]; items: Item[]; projects: Project[]; viewing: string | null };
+type State = { people: Person[]; items: Item[]; projects: Project[]; comments: Comment[]; viewing: string | null };
 
 export function createDemoStore(opts: { now?: () => Date; storage?: Storage | null; seed?: Seed } = {}): Store & { viewAs(email: string): void; listPeople(): Person[] } {
   const now = opts.now ?? (() => new Date());
   const storage = opts.storage === undefined ? safeLocalStorage() : opts.storage;
   const today = () => istToday(now());
-  const state: State = load() ?? { ...(opts.seed ?? ownerOnly)(today(), now().getTime()), viewing: OWNER };
+  const state: State = load() ?? { comments: [], ...(opts.seed ?? ownerOnly)(today(), now().getTime()), viewing: OWNER };
   const listeners = new Set<() => void>();
-  let counter = state.items.length;
+  let counter = state.items.length + state.comments.length;
+  // Times that always move forward, so a comment made "after" opening the Inbox counts as new even
+  // when the clock is fixed (as in tests).
+  let last = 0;
+  const stamp = () => (last = Math.max(now().getTime(), last + 1));
 
   function load(): State | null {
-    try { const raw = storage?.getItem(KEY); return raw ? (JSON.parse(raw) as State) : null; } catch { return null; }
+    try {
+      const raw = storage?.getItem(KEY);
+      if (!raw) return null;
+      // Saved before assigned tasks and comments existed: fill in the new fields.
+      const s = JSON.parse(raw) as State;
+      s.comments ??= [];
+      s.items = s.items.map((i) => ({ ...i, assignedBy: i.assignedBy ?? null, assignedByName: i.assignedByName ?? null, commentCount: i.commentCount ?? 0 }));
+      s.people = s.people.map((p) => ({ ...p, inboxSeenAt: p.inboxSeenAt ?? null }));
+      return s;
+    } catch { return null; }
   }
   function changed() {
     try { storage?.setItem(KEY, JSON.stringify(state)); } catch { /* storage full or blocked: keep going in memory */ }
@@ -64,10 +81,15 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
   function requireAdmin() {
     if (!inSession().access.admin) throw new Error(MSG.admins);
   }
-  function myLine(id: string): Item {
+  function line(id: string): Item {
     const item = state.items.find((i) => i.id === id);
     if (!item) throw new Error(MSG.gone);
-    if (item.owner !== inSession().access.email) throw new Error(MSG.notMine);
+    return item;
+  }
+  /** A line you can see (refused like the reading rules otherwise). */
+  function visibleLine(id: string): Item {
+    const item = line(id);
+    scope({ owner: item.owner });
     return item;
   }
   const person = (email: string) => {
@@ -131,18 +153,88 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       const { me } = inSession();
       const fields = checkNewItem(n, today());
       const t = now().getTime();
-      state.items.push({ id: `n${++counter}`, owner: me.email, ...fields, createdAt: t, updatedAt: t });
+      state.items.push({ id: `n${++counter}`, owner: me.email, ...fields, createdAt: t, updatedAt: t, assignedBy: null, assignedByName: null, commentCount: 0 });
       me.hasHistory = true;
       changed();
     },
     async updateItem(id: string, p: ItemPatch) {
-      const item = myLine(id);
-      Object.assign(item, planItemUpdate(item, p, today()), { updatedAt: now().getTime() });
+      const { access, team } = inSession();
+      const item = line(id);
+      let changes: Partial<Item>;
+      if (item.owner === access.email) changes = isAssigned(item) ? planAssignedOwnUpdate(item, p, today()) : planItemUpdate(item, p, today());
+      else if (canManageAssigned(access, team, { ...item, status: 'planned' })) changes = planManagedUpdate(item, p);
+      else throw new Error(MSG.notMine);
+      Object.assign(item, changes, { updatedAt: now().getTime() });
       changed();
     },
     async deleteItem(id: string) {
-      checkDelete(myLine(id), today());
+      const { access, team } = inSession();
+      const item = line(id);
+      if (item.owner === access.email) checkOwnDelete(item, today());
+      else if (canManageAssigned(access, team, { ...item, status: 'planned' })) { if (item.status === 'done') throw new Error(MSG.assignedDone); }
+      else throw new Error(MSG.notMine);
       state.items = state.items.filter((i) => i.id !== id);
+      state.comments = state.comments.filter((c) => c.itemId !== id);
+      changed();
+    },
+
+    async assignTask(t) {
+      const { me, access, team } = inSession();
+      const to = state.people.find((p) => p.email === normEmail(t.to)) ?? null;
+      const fields = checkAssign(access, team, to, t);
+      const at = stamp();
+      state.items.push({
+        id: `n${++counter}`, owner: to!.email, ...fields, status: 'planned', date: today(), doneDate: null, createdAt: at, updatedAt: at,
+        assignedBy: me.email, assignedByName: me.name, commentCount: 0,
+      });
+      to!.hasHistory = true;
+      changed();
+    },
+    watchComments(itemId, cb) {
+      visibleLine(itemId);
+      return watch(() => cb(state.comments.filter((c) => c.itemId === itemId).sort((a, b) => a.createdAt - b.createdAt)));
+    },
+    async addComment(itemId, body) {
+      const { me, access, team } = inSession();
+      const item = visibleLine(itemId);
+      if (!canComment(access, team, item.owner)) throw new Error(MSG.commentWho);
+      state.comments.push({ id: `c${++counter}`, itemId, author: me.email, authorName: me.name, body: checkComment(body), createdAt: stamp() });
+      item.commentCount++;
+      changed();
+    },
+    async deleteComment(id) {
+      const { access } = inSession();
+      const c = state.comments.find((x) => x.id === id);
+      if (!c) throw new Error(MSG.commentGone);
+      if (c.author !== access.email) throw new Error(MSG.commentNotYours);
+      state.comments = state.comments.filter((x) => x.id !== id);
+      const item = state.items.find((i) => i.id === c.itemId);
+      if (item) item.commentCount = Math.max(0, item.commentCount - 1);
+      changed();
+    },
+    watchInbox(cb) {
+      return watch(() => {
+        const s = session();
+        if (s.status !== 'in') return;
+        const me = s.access.email;
+        const seen = s.me.inboxSeenAt ?? -Infinity;
+        const sc = scopeFor(s.access, s.team);
+        const mineToo = (itemId: string) => state.comments.some((c) => c.itemId === itemId && c.author === me);
+        const tasks: InboxEntry[] = state.items
+          .filter((i) => i.owner === me && i.assignedBy !== null && i.assignedBy !== me && i.createdAt > seen)
+          .map((item) => ({ kind: 'task', at: item.createdAt, item }));
+        const talk: InboxEntry[] = state.comments
+          .filter((c) => c.author !== me && c.createdAt > seen)
+          .flatMap((comment) => {
+            const item = state.items.find((i) => i.id === comment.itemId);
+            if (!item || !covers(sc, item.owner) || !(item.owner === me || mineToo(item.id))) return [];
+            return [{ kind: 'comment' as const, at: comment.createdAt, item, comment }];
+          });
+        cb([...tasks, ...talk].sort((a, b) => b.at - a.at).slice(0, 50));
+      });
+    },
+    async markInboxSeen() {
+      inSession().me.inboxSeenAt = stamp();
       changed();
     },
 
@@ -158,7 +250,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       state.people.push({
         email, name, admin: byOwner && p.admin, director: byOwner && p.director, active: true, addedAt: now().getTime(),
         addedBy: inSession().access.email, invitedAt: null, lastSignInAt: null, hasHistory: false, lead: null, leadName: null, leadSince: null,
-        title: null, phone: null, photo: null,
+        title: null, phone: null, photo: null, inboxSeenAt: null,
       });
       changed();
     },
@@ -199,7 +291,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       const have = new Set(state.items.map((i) => i.id));
       const fresh = lines.filter((l) => !have.has(l.id));
       const t = now().getTime();
-      fresh.forEach((l) => state.items.push({ ...l, owner: me.email, createdAt: t, updatedAt: t }));
+      fresh.forEach((l) => state.items.push({ ...l, owner: me.email, createdAt: t, updatedAt: t, assignedBy: null, assignedByName: null, commentCount: 0 }));
       if (fresh.length) me.hasHistory = true;
       const nextNow = new Set(lines.filter((l) => l.id.startsWith('tracker-next-')).map((l) => l.id));
       const finished = state.items.filter((i) => i.owner === me.email && i.id.startsWith('tracker-next-') && i.status !== 'done' && !nextNow.has(i.id));
