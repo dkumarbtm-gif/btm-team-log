@@ -68,7 +68,8 @@ describe('changing lines', () => {
 
   it('lines in the window change freely, but their date stays in the window', async () => {
     const id = await add(MEMBER, 'Draft the newsletter', 'planned', TODAY);
-    await update(MEMBER, id, { text: 'Draft the December newsletter', project: 'p1', date: '2026-12-15', target: '2026-12-22' });
+    const p1 = (await db.as(MEMBER, `select public.add_project('Newsletter') as r`))[0].r;
+    await update(MEMBER, id, { text: 'Draft the December newsletter', project: p1, date: '2026-12-15', target: '2026-12-22' });
     expect(await line(id)).toMatchObject({ text: 'Draft the December newsletter', date: '2026-12-15', target: '2026-12-22' });
     await refused(update(MEMBER, id, { date: '2026-12-10' }));
     await refused(update(MEMBER, id, { text: 'no' }));
@@ -80,7 +81,8 @@ describe('changing lines', () => {
     await update(MEMBER, open, { target: '2026-12-20' });
     await refused(update(MEMBER, open, { text: 'New words for an old line' }));
     await refused(update(MEMBER, open, { date: TODAY }));
-    await refused(update(MEMBER, open, { project: 'p1' }));
+    const p1 = (await db.as(MEMBER, `select public.add_project('Newsletter') as r`))[0].r;
+    await refused(update(MEMBER, open, { project: p1 }));
     await update(MEMBER, open, { status: 'done' });
     expect(await line(open)).toMatchObject({ status: 'done', done_date: TODAY, target: '2026-12-20' });
 

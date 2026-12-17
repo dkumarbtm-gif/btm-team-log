@@ -53,9 +53,10 @@ describe('assigning tasks', () => {
   });
 
   it('the assigned line is planned, dated the India day, and says who assigned it', async () => {
-    const id = await assign(LEADER, MEMBER, 'Review the Q4 numbers', 'p1', '2026-12-22');
+    const p1 = (await db.as(MEMBER, `select public.add_project('Finance') as r`))[0].r;
+    const id = await assign(LEADER, MEMBER, 'Review the Q4 numbers', p1, '2026-12-22');
     expect(await line(id)).toEqual({
-      owner: MEMBER, text: 'Review the Q4 numbers', status: 'planned', project: 'p1', date: TODAY, target: '2026-12-22',
+      owner: MEMBER, text: 'Review the Q4 numbers', status: 'planned', project: p1, date: TODAY, target: '2026-12-22',
       done_date: null, assigned_by: LEADER, assigned_by_name: 'Karan Shah', comment_count: 0,
     });
     expect((await db.root('select has_history from public.people where email = $1', [MEMBER]))[0].has_history).toBe(true);
@@ -77,15 +78,17 @@ describe('assigning tasks', () => {
     expect(await line(id)).toMatchObject({ status: 'done', done_date: TODAY });
     await refused(update(MEMBER, id, { text: 'Changed by Meera herself' }));
     await refused(update(MEMBER, id, { target: '2026-12-30' }));
-    await refused(update(MEMBER, id, { project: 'p2' }));
+    const p2 = (await db.as(MEMBER, `select public.add_project('Reports') as r`))[0].r;
+    await refused(update(MEMBER, id, { project: p2 }));
     await refused(withdraw(MEMBER, id));
   });
 
   it('admins and the current leader edit or withdraw an open task; not once it is done', async () => {
     const id = await assign(LEADER, MEMBER);
     await update(LEADER, id, { text: 'Review the Q3 and Q4 numbers', target: '2026-12-23' });
-    await update(ADMIN, id, { project: 'p2' });
-    expect(await line(id)).toMatchObject({ text: 'Review the Q3 and Q4 numbers', target: '2026-12-23', project: 'p2', status: 'planned' });
+    const p2 = (await db.as(MEMBER, `select public.add_project('Reports') as r`))[0].r;
+    await update(ADMIN, id, { project: p2 });
+    expect(await line(id)).toMatchObject({ text: 'Review the Q3 and Q4 numbers', target: '2026-12-23', project: p2, status: 'planned' });
     await refused(update(LEADER, id, { status: 'done' }));
     await refused(update(LEADER, id, { date: '2026-12-17' }));
     await refused(update(MEMBER2, id, { text: 'Neha changes it' }));

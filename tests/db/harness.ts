@@ -39,13 +39,20 @@ export interface Db {
   seedComment(itemId: string, author: string, o?: Row): Promise<string>;
 }
 
-export async function newDb(): Promise<Db> {
+/**
+ * A fresh database with every migration applied, or (with `before`) only the migrations whose file
+ * name sorts before it; `migrateRest()` then applies the others, as happens on the live project.
+ */
+export async function newDb(opts: { before?: string } = {}): Promise<Db & { migrateRest(): Promise<void> }> {
   const pg = new PGlite();
   await pg.exec(readFileSync(join(root, 'tests/db/stub.sql'), 'utf8'));
   const dir = join(root, 'supabase/migrations');
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
-    await pg.exec(readFileSync(join(dir, f), 'utf8'));
-  }
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const now = opts.before ? files.filter((f) => f < opts.before!) : files;
+  for (const f of now) await pg.exec(readFileSync(join(dir, f), 'utf8'));
+  const migrateRest = async () => {
+    for (const f of files.filter((f) => !now.includes(f))) await pg.exec(readFileSync(join(dir, f), 'utf8'));
+  };
 
   async function run(claims: Row, sql: string, params: unknown[] = []): Promise<Row[]> {
     await pg.exec('reset role');
@@ -124,7 +131,7 @@ export async function newDb(): Promise<Db> {
     },
   };
   await db.setNow(NOW);
-  return db;
+  return Object.assign(db, { migrateRest });
 }
 
 /** A fixed user id per email, as Supabase has one per account. */

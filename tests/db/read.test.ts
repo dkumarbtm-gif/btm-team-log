@@ -27,7 +27,7 @@ beforeEach(async () => {
   memberLine = await db.seedItem(MEMBER);
   await db.seedItem(MEMBER2);
   await db.seedItem(OFF);
-  await db.root(`insert into public.projects (id, name, active, sort_order) values ('p1', 'Website', true, 1)`);
+  await db.root(`insert into public.projects (id, name, active, sort_order, owner) values ('p1', 'Website', true, 1, '${MEMBER}')`);
 });
 
 const owners = async (email: string) =>
@@ -83,8 +83,12 @@ describe('reading log lines', () => {
     await refused(db.asClaims(forged, `select public.add_item('Forged line here', 'planned', null, '2026-12-18'::date, null)`));
   });
 
-  it('projects are read by anyone on the team', async () => {
-    expect((await db.as(MEMBER, 'select name from public.projects')).map((r) => r.name)).toEqual(['Website']);
+  it('a person’s projects are read by whoever can read their lines', async () => {
+    const names = async (who: string) => (await db.as(who, 'select name from public.projects')).map((r) => r.name);
+    expect(await names(MEMBER)).toEqual(['Website']);
+    expect(await names(LEADER)).toEqual(['Website']);
+    expect(await names(DIRECTOR)).toEqual(['Website']);
+    expect(await names(MEMBER2)).toEqual([]);
   });
 });
 

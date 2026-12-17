@@ -130,17 +130,18 @@ describe('profiles', () => {
 });
 
 describe('projects', () => {
-  it('only admins add and rename projects; names 1–40', async () => {
-    await refused(call(MEMBER, 'add_project', 'Website'));
-    const id = (await call(ADMIN, 'add_project', 'Website'))[0].r;
-    const id2 = (await call(ADMIN, 'add_project', 'Sales'))[0].r;
-    const rows = await db.root('select id, name, sort_order from public.projects order by sort_order');
+  it('each person adds and renames their own projects, in their own order; names 1–40', async () => {
+    const id = (await call(MEMBER, 'add_project', 'Website'))[0].r;
+    const id2 = (await call(MEMBER, 'add_project', 'Sales'))[0].r;
+    await call(ADMIN, 'add_project', 'Admin’s own');
+    const rows = await db.root('select id, name, sort_order from public.projects where owner = $1 order by sort_order', [MEMBER]);
     expect(rows.map((r) => [r.id, r.name, r.sort_order])).toEqual([[id, 'Website', 1], [id2, 'Sales', 2]]);
-    await patch(ADMIN, 'update_project', id, { name: 'Site', active: false });
+    await patch(MEMBER, 'update_project', id, { name: 'Site', active: false });
     expect((await db.root('select name, active from public.projects where id = $1', [id]))[0]).toEqual({ name: 'Site', active: false });
-    await refused(patch(ADMIN, 'update_project', id, { name: 'x'.repeat(41) }));
-    await refused(call(ADMIN, 'add_project', ''));
-    await refused(patch(MEMBER, 'update_project', id, { name: 'Mine' }));
+    await refused(patch(MEMBER, 'update_project', id, { name: 'x'.repeat(41) }));
+    await refused(call(MEMBER, 'add_project', ''));
+    await refused(patch(ADMIN, 'update_project', id, { name: 'Not his' }));
+    await refused(call(OFF, 'add_project', 'Switched off'));
   });
 });
 
