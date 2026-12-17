@@ -289,6 +289,11 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
 - Summary board: https://www.pinterest.com/pin/1085367578982845504/ (chosen by Deepak: a coloured
   profile card, white rounded sections in a grid, pastel sticky notes).
 
+- Side panel and green look: https://www.pinterest.com/pin/962011170418926532/ (chosen by Deepak: neon
+  lime capsules with stacked fine lines on black). The side menu and the summary's profile card use our
+  own drawing in that style (`public/brand/tubes.svg`), not the picture; the light app carries the same
+  lime green and capsule shapes (rounded buttons and controls).
+
 Only the layout, type and colour system were taken from these pins; no words, names, photos or logos.
 
 ## Files
