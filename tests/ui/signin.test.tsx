@@ -30,7 +30,7 @@ describe('the sign-in page', () => {
     expect(screen.getByRole('heading', { name: 'log your day, see the team' })).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Sign in with Microsoft' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByText('Sign-in switches on once BTM Team Log is connected to Firebase and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.')).toBeTruthy();
+    expect(screen.getByText('Sign-in switches on once BTM Team Log is connected to its database and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.')).toBeTruthy();
   });
 
   it('puts the BTM logo in the side menu', () => {

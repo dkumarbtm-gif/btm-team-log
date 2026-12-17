@@ -7,8 +7,8 @@ Deepak and the Directors open one page to see the team's day, week, and anything
   says "BTM Team Log isn't set up yet").
 - **Code:** https://github.com/dkumarbtm-gif/btm-team-log. The repo is **public** because GitHub Pages is
   free only for public repos. It holds code only: no one's log, no passwords, no secret keys.
-- **Cost:** free. GitHub Pages (public repo), Firebase's free Spark plan, and an app registration in
-  BTM's own Microsoft 365.
+- **Cost:** free. GitHub Pages (public repo), Supabase's free plan, and an app registration in BTM's
+  own Microsoft 365.
 - This is a separate app from Deepak's personal tracker (`~/Projects/BTM Daily Tracker`). They share
   nothing.
 
@@ -22,7 +22,7 @@ All three of these must be true:
 3. An admin has added them on the **People** page, and they're switched on.
 
 Anyone else who signs in sees a short note telling them why they can't get in, and can read nothing.
-The database itself enforces this (the rules in `firestore.rules`), not just the web page.
+The database itself enforces this (the rules in `supabase/migrations/`), not just the web page.
 
 ## Roles
 
@@ -30,20 +30,17 @@ Everyone is a **member**. **Admin** and **Director** are extras on top, and one 
 
 | Role | Can do |
 |---|---|
-| Member | Write, change and delete their own lines. See only their own log. |
-| Team leader | Everything a member can, plus see their own team's logs and summaries (a **My team** section: Team today, Team week, Overdue, and each team member's page). Anyone chosen as someone's team leader is one. Can't change anyone else's lines. |
-| Director | Everything a member can, plus see everyone's log (Team today, Team week, Overdue, each person's page). Can't change anyone else's lines. |
-| Admin | Everything a Director can, plus add people, send invites, switch people off, make people admin or Director, and keep the project list. Can't change anyone else's lines either. |
+| Member | Write, change and delete their own lines. See only their own log. Update the status of tasks given to them, and comment on their own lines. |
+| Team leader | Everything a member can, plus see their own team's logs and summaries (a **My team** section: Team today, Team week, Overdue, and each team member's page). Assign their team tasks, comment on their team's lines, and change or withdraw an open task given to someone on their team. Anyone chosen as someone's team leader is one. |
+| Director | Everything a member can, plus see everyone's log (Team today, Team week, Overdue, each person's page) and read every comment. Comments only on their own lines, and doesn't assign tasks. |
+| Admin | Everything a Director can, plus assign tasks to anyone, comment on anyone's line, change or withdraw open tasks, add people, send invites, switch people off, make people admin or Director, and keep the project list. Can't change anyone's own lines. |
 | Owner | dkumar@btm-financial.com. Always an admin, and can't be switched off, demoted or removed. |
 
 ## Signing in
 
 Open the website and click **Sign in with Microsoft** (the dark button under the big "log your day, see
-the team" headline). A small Microsoft window opens. Pick your BTM
-account (or sign in to it). There's no separate password for this app.
-
-If nothing happens, your browser may have blocked the pop-up window: allow pop-ups for the site and try
-again.
+the team" headline). The page goes to Microsoft: pick your BTM account (or sign in to it), and it
+brings you straight back, signed in. There's no separate password for this app.
 
 ## For admins
 
@@ -56,8 +53,9 @@ again.
 - **Invite them:** click **Send invite** on their row. You see the exact branded email first (the BTM
   header, a **Sign in to BTM Team Log** button, how to sign in, and your Sales Desk signature with your
   photo, name and job title from **My profile**). It goes only when you click **Send from my Outlook**:
-  it's sent from your own mailbox through Microsoft, with a copy in Sent. The first time, Microsoft asks
-  you to allow "send mail as you" for BTM Team Log. The row then shows "Invited" and the date. **Open a
+  it's sent from your own mailbox through Microsoft, with a copy in Sent. The first time, the page goes
+  to Microsoft to ask you to allow "send mail as you" for BTM Team Log and comes back to the start page:
+  open the invite again and click **Send from my Outlook**. The row then shows "Invited" and the date. **Open a
   plain email instead** gives you a simple ready-made email in your mail app. Nothing is ever sent by
   itself.
 - **Make someone admin or Director:** tick the Admin or Director box on their row. You (the owner) can
@@ -86,6 +84,22 @@ again.
   done, given a new target date, or deleted (that's how dropped work is cleared).
 - **Open lines carry over:** anything not done stays on your **Open** or **Up next** list each day,
   showing how many days it's been open, until you mark it done or delete it.
+
+### Assigned tasks, comments and the Inbox
+
+- **Assign a task:** on someone's page, admins and that person's team leader see **Assign a task**: one
+  line, a project and a due date if you like. It goes into their day as **Planned**, marked "From" you,
+  and carries over and goes overdue like any other line. Leaders assign to their own team only, admins
+  to anyone switched on. Nobody assigns to themselves (just log it).
+- **Working on a task you were given:** you change its status (In progress, Waiting, Done) as usual,
+  but not its words, project or due date, and you can't delete it. Whoever can assign to you (your team
+  leader, or an admin) can change those, or **Withdraw** the task, until it's done.
+- **Comments:** every line has a **Comment** link (or "3 comments"). It opens the conversation under the
+  line. The person, their team leader and admins write; Directors read. Up to 500 characters; you can
+  delete your own comments but not edit them. Withdrawing a task removes its comments too.
+- **Inbox:** under **Me**, with a count in the side menu: tasks given to you and other people's comments
+  on your lines (or on lines you've commented on), since you last opened it. Nothing is emailed or sent
+  anywhere: the Inbox is the only place they show.
 
 ### Your profile
 
@@ -128,85 +142,66 @@ and only you can have tasks older than 7 days or up to 250 characters long.
 
 ## One-time setup (Deepak)
 
-You do these steps yourself, because they involve your own accounts and keys. Nobody else should type
-them. It takes about 20 minutes.
+You do the steps that involve your own accounts, keys and secrets. Nobody else types them.
 
-### 1. Create the Firebase project (free)
+### 1. Create the Supabase project (free)
 
-1. Go to https://console.firebase.google.com and sign in with your Google account.
-2. **Create a project** named `btm-team-log`. Google Analytics isn't needed. It stays on the free
-   **Spark** plan, with no card.
-3. **Build → Firestore Database → Create database.** Choose **production mode** and the location
-   **asia-south1 (Mumbai)**. The location can't be changed later.
-4. **Project settings** (gear icon) → **General** → **Your apps** → the web icon `</>`. Register an app
-   called "BTM Team Log" (don't tick Hosting). Keep the page with `firebaseConfig` open: you need
-   `apiKey`, `authDomain`, `projectId` and `appId`.
+1. Go to https://supabase.com/dashboard and open your BTM organization.
+2. **New project:** name `btm-team-log`, region **South Asia (Mumbai)**, the free plan. Supabase asks for
+   a database password: let it generate one and keep it in your password manager. The app never needs
+   it.
+3. Note the **Project URL** (`https://<ref>.supabase.co`) and the **publishable key** (Project Settings →
+   API Keys, it starts with `sb_publishable_`).
 
-### 2. Register the app in BTM's Microsoft 365 (Entra ID)
+The free plan pauses a project after 7 days with nobody using it. If that happens (say, over a long
+holiday), open the project in Supabase and click **Restore**; nothing is lost.
 
-1. Go to https://entra.microsoft.com → **Applications → App registrations → New registration**.
-2. **Name:** BTM Team Log.
-3. **Supported account types:** "Accounts in this organizational directory only (single tenant)".
-4. **Redirect URI:** platform **Web**, address `https://<projectId>.firebaseapp.com/__/auth/handler`
-   (use your `projectId` from step 1).
-5. **Register.** On the overview page, note the **Application (client) ID** and the **Directory (tenant)
-   ID**.
-6. **Certificates & secrets → New client secret.** Pick 24 months, then copy the **Value** straight away
-   (it's shown only once). Write down the expiry date.
-7. **Token configuration → Add optional claim → ID → email.** Accept the prompt to add the Microsoft
-   Graph email permission.
-8. **API permissions → Add a permission → Microsoft Graph → Delegated permissions → Mail.Send → Add.**
-   This lets an admin send invites from their own Outlook (only when they click Send). If BTM's Microsoft
-   365 requires it, click **Grant admin consent**, or ask BTM's Microsoft 365 admin to.
+### 2. Build the database
 
-If BTM's Microsoft 365 doesn't let you create app registrations, or asks for admin approval when people
-sign in, ask BTM's Microsoft 365 admin to do this step or to grant consent for "BTM Team Log".
+Run `supabase/migrations/20261217000000_team_log.sql` once: Supabase → **SQL Editor** → paste the file
+→ **Run** (or have Claude apply it through the Supabase connector). It creates the tables, the reading
+rules and the functions every change goes through. Later migration files, if any, are run the same way.
+Afterwards, **Advisors → Security** should raise nothing about these tables.
 
-### 3. Turn on Microsoft sign-in in Firebase
+### 3. The app in BTM's Microsoft 365 (Entra ID)
 
-1. Firebase → **Build → Authentication → Get started → Sign-in method → Microsoft**.
-2. Turn it on, paste the **Application (client) ID** and the **client secret Value**, and save. Don't
-   turn on any other sign-in method.
-3. **Authentication → Settings → Authorized domains → Add domain:** `dkumarbtm-gif.github.io`.
-4. **Authentication → Settings → User actions:** make sure **Email enumeration protection** is **on**
-   (it is for new projects). Never turn it off. It stops a signed-in person from changing their
-   account's email to somebody else's, which would let them pose as that person.
+The "BTM Team Log" app registration (single tenant: BTM's own accounts only) has these settings:
 
-### 4. Tell the website about your project
+1. **Authentication → Redirect URIs:** platform **Web**, `https://<ref>.supabase.co/auth/v1/callback`.
+2. **Token configuration → Add optional claim → ID:** `email` and `xms_edov` (accept the prompt to add
+   the Microsoft Graph email permission). `xms_edov` lets Supabase check the email is verified.
+3. **API permissions:** Microsoft Graph, delegated, `Mail.Send`, so an admin can send invites from their
+   own Outlook (only when they click Send). If BTM's Microsoft 365 requires it, an administrator clicks
+   **Grant admin consent**.
+4. **Certificates & secrets → New client secret**, 24 months. Copy the **Value** straight away (it's
+   shown only once) and write down the expiry date.
 
-On GitHub, open `public/app-config.json` in the repo, click the pencil (Edit), and fill in:
+### 4. Turn on Microsoft sign-in in Supabase
+
+1. Supabase → **Authentication → Sign In / Providers:** switch **off** Email, Phone and anonymous sign-ins.
+   Microsoft must be the only way in.
+2. **Azure:** switch it on. **Application (client) ID** from Entra; **Secret Value** (you paste it);
+   **Azure Tenant URL** `https://login.microsoftonline.com/<Directory (tenant) ID>`. Save.
+3. **Authentication → URL Configuration:** **Site URL** `https://dkumarbtm-gif.github.io/btm-team-log/`;
+   **Redirect URLs** `https://dkumarbtm-gif.github.io/btm-team-log/**` and
+   `http://localhost:5173/btm-team-log/**`.
+
+### 5. Tell the website about your project
+
+On GitHub, open `public/app-config.json`, click the pencil (Edit), and fill in:
 
 ```json
 {
-  "firebase": {
-    "apiKey": "<apiKey>",
-    "authDomain": "<projectId>.firebaseapp.com",
-    "projectId": "<projectId>",
-    "appId": "<appId>"
-  },
-  "tenantId": "<Directory (tenant) ID>",
+  "supabaseUrl": "https://<ref>.supabase.co",
+  "supabaseKey": "<publishable key>",
   "appUrl": "https://dkumarbtm-gif.github.io/btm-team-log/"
 }
 ```
 
-Commit the change. The website rebuilds itself in about a minute (see the **Actions** tab). These values
-aren't secret. **Never** put the Microsoft client secret in this file or anywhere in the repo: it belongs
-only in the Firebase console (step 3).
-
-### 5. Publish the database rules
-
-The rules are what keep everyone's log private. In Terminal on this Mac:
-
-```bash
-cd ~/Projects/"BTM Team Log" && export PATH="$HOME/.local/node/bin:$PATH" && npx firebase login
-```
-
-```bash
-cd ~/Projects/"BTM Team Log" && export PATH="$HOME/.local/node/bin:$PATH" && npx firebase deploy --only firestore --project <projectId>
-```
-
-`firebase login` opens your browser to sign in to Google. The deploy publishes `firestore.rules` and the
-indexes in `firestore.indexes.json`. Run the deploy again whenever those files change.
+Commit the change. The website rebuilds itself in about a minute (see the **Actions** tab). The
+publishable key is made for web pages and isn't secret: the database rules do the protecting. **Never**
+put the Microsoft client secret, Supabase's secret key (`sb_secret_…`) or the database password in
+this file or anywhere in the repo.
 
 ### 6. First sign-in
 
@@ -225,24 +220,16 @@ a record nobody has claimed yet can't be given extra access by anyone but you.
 
 ### Sending invites
 
-If **Send from my Outlook** says Microsoft didn't allow it, check step 2.8 (the **Mail.Send** permission
-on the app registration) and, if BTM's Microsoft 365 needs it, admin consent. Until then, **Open a plain
-email instead** works.
+If **Send from my Outlook** keeps asking for permission, check step 3.3 (the **Mail.Send** permission)
+and, if BTM's Microsoft 365 needs it, admin consent. Until then, **Open a plain email instead** works.
 
 ### Renewing the Microsoft secret
 
-The client secret from step 2.6 expires (24 months at most). Before it does:
+The client secret from step 3.4 expires (24 months at most). Before it does:
 
 1. Entra → the BTM Team Log app → **Certificates & secrets → New client secret**, and copy the Value.
-2. Firebase → Authentication → Sign-in method → Microsoft: paste the new secret and save.
+2. Supabase → Authentication → Sign In / Providers → Azure: paste the new secret and save.
 3. Delete the old secret in Entra.
-
-### Optional hardening
-
-In the Google Cloud console (APIs & Services → Credentials), you can restrict the Firebase browser key to
-these websites: `https://dkumarbtm-gif.github.io/*` **and** `https://<projectId>.firebaseapp.com/*`
-(the Microsoft sign-in window runs on the second one; leaving it out breaks sign-in). It isn't
-required: the database rules already do the protecting.
 
 ## Running it on this Mac
 
@@ -258,14 +245,10 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-- `npm test`: the date, line, summary, tracker, email and access rules, the local store and every screen
-  (158 tests).
-- `npm run test:rules`: the database rules and the Firebase connection, against Google's local Firebase
-  emulators (51 tests). It needs Java 21, already downloaded to `~/.local/temurin-21-jre`:
-
-```bash
-cd ~/Projects/"BTM Team Log" && export PATH="$HOME/.local/node/bin:$PATH" JAVA_HOME="$(ls -d ~/.local/temurin-21-jre/*/Contents/Home)" && npm run test:rules
-```
+`npm test` runs everything (238 tests): the date, line, summary, tracker, email and access rules; the
+database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
+inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
+database; the local preview store; and every screen.
 
 The website is rebuilt and published by GitHub Actions (`.github/workflows/pages.yml`) on every push to
 `main`, and only if `npm test` passes.
@@ -296,15 +279,18 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
 
 Only the layout, type and colour system were taken from these pins; no words, names, photos or logos.
 
+The **Assign a task** card, the comments under a line and the **Inbox** (added 17 Dec 2026) have no pin
+of their own: they reuse the system above (the activity feed's white cards and one-line items, the
+status labels' tinted tags, and the lime green).
+
 ## Files
 
 | File | What it is |
 |---|---|
-| `firestore.rules` | Who can read and write what. The only real gatekeeper. |
-| `firestore.indexes.json` | Database indexes the queries need. |
-| `public/app-config.json` | The Firebase project and Microsoft tenant the site uses (not secret). |
-| `src/lib/` | India-time dates, line rules, who gets in, the invite email. |
-| `src/store/` | `firebase.ts` (the real data), `demo.ts` (sample data on this Mac), `checks.ts` (shared messages). |
-| `src/ui/` | The pages (`summary/` is the summary board, `SignInPage.tsx` the sign-in page). |
+| `supabase/migrations/` | The database: tables, who can read what, and the functions every change goes through. The only real gatekeeper. |
+| `public/app-config.json` | The Supabase project the site uses: its URL and publishable key (not secret). |
+| `src/lib/` | India-time dates, line rules, who gets in and who may assign or comment (`collab.ts`), the invite email. |
+| `src/store/` | `supabase.ts` (the real data) and `api.ts` (its connection to Supabase), `demo.ts` (the local preview on this Mac), `checks.ts` (shared messages). |
+| `src/ui/` | The pages (`summary/` is the summary board, `my/Inbox.tsx` the Inbox, `SignInPage.tsx` the sign-in page). |
 | `public/brand/`, `public/fonts/` | The BTM logo and mark, and the Outfit font with its open font licence (`Outfit-OFL.txt`). |
-| `tests/` | All the tests. |
+| `tests/` | All the tests (`tests/db/` runs the real database on PGlite). |

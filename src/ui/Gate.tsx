@@ -64,7 +64,7 @@ export function NotSetUp() {
         <MicrosoftMark />
         <span>Sign in with Microsoft</span>
       </button>
-      <p class="signin-note">Sign-in switches on once BTM Team Log is connected to Firebase and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.</p>
+      <p class="signin-note">Sign-in switches on once BTM Team Log is connected to its database and BTM’s Microsoft 365. Deepak is setting this up; it takes a few minutes, once.</p>
     </SignInPage>
   );
 }

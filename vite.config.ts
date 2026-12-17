@@ -4,6 +4,6 @@ import preact from '@preact/preset-vite';
 export default defineConfig({
   base: '/btm-team-log/',
   plugins: [preact()],
-  // The Firebase SDK is one ~580 kB chunk, loaded only once the app is set up.
+  // The Supabase SDK is loaded only once the app is set up (not for the local preview).
   build: { chunkSizeWarningLimit: 700 },
 });

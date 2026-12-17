@@ -8,20 +8,17 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run tests/db tests/lib tests/store/demo.test.ts tests/store/graph.test.ts tests/ui",
-    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-btm-team-log \"vitest run --no-file-parallelism tests/rules tests/store/firebase.int.test.ts\""
+    "test": "vitest run tests/db tests/lib tests/store/demo.test.ts tests/store/graph.test.ts tests/ui"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
-    "firebase": "^13.5.1",
     "preact": "^11.3.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
-    "@firebase/rules-unit-testing": "^6.0.0",
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/preact": "^3.2.6",
-    "firebase-tools": "^15.40.0",
+    "@types/node": "^24.19.5",
     "jsdom": "^31.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
