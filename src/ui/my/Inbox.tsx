@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
-import { formatMoment } from '../../lib/dates';
+import { formatMoment, inWindow } from '../../lib/dates';
 import type { InboxEntry, Person } from '../../store/types';
 import { href } from '../route';
-import { useSession, useStore, useWatch } from '../context';
+import { useSession, useStore, useToday, useWatch } from '../context';
 import { LoadingCard } from '../parts/LoadingCard';
 
 const key = (e: InboxEntry) => (e.kind === 'comment' ? `c-${e.comment.id}` : `t-${e.item.id}`);
@@ -14,6 +14,7 @@ const key = (e: InboxEntry) => (e.kind === 'comment' ? `c-${e.comment.id}` : `t-
 export function Inbox() {
   const store = useStore();
   const { me, access, team } = useSession();
+  const today = useToday();
   // Names for other people's lines (only leaders, Directors and admins see those).
   const people = useWatch<Person[]>((cb) => (access.seesAll || team.length ? store.watchPeople(cb) : (cb([]), () => {})), [store, access.seesAll, team.length], []);
   const nameOf = (email: string) => people.find((p) => p.email === email)?.name ?? email;
@@ -42,8 +43,12 @@ export function Inbox() {
             <ul class="inbox card">
               {entries.map((e) => {
                 const mine = e.item.owner === me.email;
-                const link = mine ? href({ name: 'today' }) : href({ name: 'person', email: e.item.owner });
-                const where = mine ? 'Open My day' : `Open ${nameOf(e.item.owner)}’s page`;
+                // Your own line: its day on My day (the last 7 days), or My summary's history for older ones.
+                // Someone else's: their page, whose history lists it by day.
+                const recent = inWindow(e.item.date, today);
+                const link = !mine ? href({ name: 'person', email: e.item.owner })
+                  : recent ? href({ name: 'today', day: e.item.date }) : href({ name: 'summary' });
+                const where = !mine ? `Open ${nameOf(e.item.owner)}’s page` : recent ? 'Open My day' : 'Open My summary';
                 return (
                   <li class="inbox-entry" key={key(e)}>
                     <div class="inbox-what">
@@ -54,7 +59,7 @@ export function Inbox() {
                     </div>
                     <div class="inbox-line">{e.item.text}</div>
                     {e.kind === 'comment' && <blockquote class="inbox-quote">{e.comment.body}</blockquote>}
-                    <a class="link-btn" href={link} aria-label={where}>{mine ? 'Open My day' : 'Open their page'}</a>
+                    <a class="link-btn" href={link} aria-label={where}>{mine ? where : 'Open their page'}</a>
                   </li>
                 );
               })}

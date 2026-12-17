@@ -13,13 +13,14 @@ function greeting(): string {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-export function MyDay() {
+/** `day`: open one of the last 7 days (from an Inbox link) instead of today. */
+export function MyDay({ day: opened }: { day?: string } = {}) {
   const store = useStore();
   const { me } = useSession();
   const projects = useProjects();
   const today = useToday();
   // null means "today", so the page follows the date when India midnight passes.
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(opened ?? null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, -i));
   const day = picked && days.includes(picked) && picked !== today ? picked : today;
   const setDay = (d: string) => setPicked(d === today ? null : d);

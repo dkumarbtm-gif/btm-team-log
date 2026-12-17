@@ -19,6 +19,10 @@ describe('routes', () => {
     expect(parseRoute('#/person/arun%40btm-financial.com')).toEqual({ name: 'person', email: 'arun@btm-financial.com' });
     expect(href({ name: 'team-week' })).toBe('#/team-week');
     expect(href({ name: 'person', email: 'arun@btm-financial.com' })).toBe('#/person/arun%40btm-financial.com');
+    expect(parseRoute('#/today/2026-12-16')).toEqual({ name: 'today', day: '2026-12-16' });
+    expect(parseRoute('#/today/not-a-day')).toEqual({ name: 'today' });
+    expect(href({ name: 'today', day: '2026-12-16' })).toBe('#/today/2026-12-16');
+    expect(href({ name: 'today' })).toBe('#/today');
   });
 });
 

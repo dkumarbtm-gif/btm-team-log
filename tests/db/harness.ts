@@ -2,6 +2,7 @@
 // for what Supabase provides (tests/db/stub.sql). Queries run as Supabase's `authenticated` role with
 // the given person's token claims, so row-level security and grants apply exactly as they would live.
 import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 
@@ -22,6 +23,11 @@ export interface Db {
   asProvider(email: string, provider: string, sql: string, params?: unknown[]): Promise<Row[]>;
   /** Run SQL with exactly these token claims. */
   asClaims(claims: Row, sql: string, params?: unknown[]): Promise<Row[]>;
+  /**
+   * The token claims Supabase would give this person. For a Microsoft (azure) sign-in it also records
+   * their Microsoft identity, as Supabase does on sign-in.
+   */
+  claimsFor(email: string, provider?: string, name?: string): Promise<Row>;
   /** Run SQL as the database owner (no row-level security), for setting up and checking. */
   root(sql: string, params?: unknown[]): Promise<Row[]>;
   /** Fix the database clock (btm.now()); null goes back to the real clock. */
@@ -54,10 +60,20 @@ export async function newDb(): Promise<Db> {
 
   const db: Db = {
     pg,
-    as: (email, sql, params) =>
-      run(email ? { email, app_metadata: { provider: 'azure' }, user_metadata: { full_name: 'Deepak Kumar' } } : {}, sql, params),
-    asProvider: (email, provider, sql, params) => run({ email, app_metadata: { provider } }, sql, params),
+    as: async (email, sql, params) => run(email ? await db.claimsFor(email) : {}, sql, params),
+    asProvider: async (email, provider, sql, params) => run(await db.claimsFor(email, provider), sql, params),
     asClaims: (claims, sql, params) => run(claims, sql, params),
+    async claimsFor(email, provider = 'azure', name = 'Deepak Kumar') {
+      const sub = userId(email);
+      if (provider === 'azure') {
+        await db.root(
+          `insert into auth.identities (user_id, provider, email) select $1, 'azure', $2
+           where not exists (select 1 from auth.identities where user_id = $1 and provider = 'azure')`,
+          [sub, email.toLowerCase()],
+        );
+      }
+      return { sub, email, app_metadata: { provider }, user_metadata: { full_name: name } };
+    },
     async root(sql, params = []) {
       await pg.exec('reset role');
       return (await pg.query<Row>(sql, params)).rows;
@@ -67,7 +83,7 @@ export async function newDb(): Promise<Db> {
       await pg.query(`select set_config('btm.now', $1, false)`, [iso ?? '']);
     },
     async reset() {
-      await db.root('truncate public.comments, public.items, public.people, public.projects cascade');
+      await db.root('truncate public.comments, public.items, public.people, public.projects, auth.identities cascade');
       await db.setNow(NOW);
     },
     async seedPerson(email, o = {}) {
@@ -109,6 +125,12 @@ export async function newDb(): Promise<Db> {
   };
   await db.setNow(NOW);
   return db;
+}
+
+/** A fixed user id per email, as Supabase has one per account. */
+function userId(email: string): string {
+  const h = createHash('md5').update(email.toLowerCase()).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 }
 
 /**

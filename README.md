@@ -161,7 +161,9 @@ holiday), open the project in Supabase and click **Restore**; nothing is lost.
 Run `supabase/migrations/20261217000000_team_log.sql` once: Supabase → **SQL Editor** → paste the file
 → **Run** (or have Claude apply it through the Supabase connector). It creates the tables, the reading
 rules and the functions every change goes through. Later migration files, if any, are run the same way.
-Afterwards, **Advisors → Security** should raise nothing about these tables.
+Afterwards, **Advisors → Security** should raise nothing about the tables' row-level security. It may
+list the database functions that signed-in people can call: that's by design, since every change goes
+through them and each one checks who is asking.
 
 ### 3. The app in BTM's Microsoft 365 (Entra ID)
 
@@ -178,8 +180,10 @@ The "BTM Team Log" app registration (single tenant: BTM's own accounts only) has
 
 ### 4. Turn on Microsoft sign-in in Supabase
 
-1. Supabase → **Authentication → Sign In / Providers:** switch **off** Email, Phone and anonymous sign-ins.
-   Microsoft must be the only way in.
+1. Supabase → **Authentication → Sign In / Providers:** switch **off** Email signups, Phone and anonymous
+   sign-ins. Microsoft must be the only way in. Leave **Confirm email** and **Secure email change** on
+   (they are by default). The database also trusts only the email on each account's Microsoft sign-in,
+   so changing an account's email in Supabase gets nobody into someone else's log.
 2. **Azure:** switch it on. **Application (client) ID** from Entra; **Secret Value** (you paste it);
    **Azure Tenant URL** `https://login.microsoftonline.com/<Directory (tenant) ID>`. Save.
 3. **Authentication → URL Configuration:** **Site URL** `https://dkumarbtm-gif.github.io/btm-team-log/`;

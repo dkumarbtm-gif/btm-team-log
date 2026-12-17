@@ -73,6 +73,16 @@ describe('reading log lines', () => {
     expect(await db.as(null, 'select id from public.items')).toEqual([]);
   });
 
+  it('someone who changed their account’s email to another person’s gets nothing', async () => {
+    // A BTM account not on the team changes its Supabase email to Mina's. Its Microsoft identity
+    // still says who it really is.
+    const intruder = await db.claimsFor('intruder@btm-financial.com');
+    const forged = { ...intruder, email: MEMBER };
+    expect(await db.asClaims(forged, 'select id from public.items')).toEqual([]);
+    expect(await db.asClaims(forged, 'select email from public.people')).toEqual([]);
+    await refused(db.asClaims(forged, `select public.add_item('Forged line here', 'planned', null, '2026-12-18'::date, null)`));
+  });
+
   it('projects are read by anyone on the team', async () => {
     expect((await db.as(MEMBER, 'select name from public.projects')).map((r) => r.name)).toEqual(['Website']);
   });

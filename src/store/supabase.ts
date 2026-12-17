@@ -101,7 +101,13 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     stopPeople = () => { clearTimeout(timer); off(); };
   }
 
+  // Supabase reports the same person again when the tab comes back into view, on its hourly token
+  // refresh, and once more on every page load. Only a different person (or none) starts over.
+  let who: string | null | undefined;
   const stopUser = api.auth.onUser((user, error) => {
+    const next = user ? `${user.id}|${user.email ?? ''}` : null;
+    if (next !== null && next === who) return;
+    who = next;
     generation++;
     stopPeople?.();
     stopPeople = null;

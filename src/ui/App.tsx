@@ -57,7 +57,7 @@ function Shell({ route, autoTracker }: { route: Route; autoTracker: boolean }) {
   return (
     <div class="shell">
       <Nav current={route.name} />
-      <main class="main" key={route.name === 'person' ? `person-${route.email}` : route.name}>
+      <main class="main" key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name}>
         {autoTracker && <TrackerAutoSync />}
         {screenFor(route)}
       </main>

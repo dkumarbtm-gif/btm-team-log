@@ -16,7 +16,7 @@ import { TeamWeek } from './team/TeamWeek';
 export function screenFor(route: Route): JSX.Element {
   switch (route.name) {
     case 'summary': return <MySummary />;
-    case 'today': return <MyDay />;
+    case 'today': return <MyDay day={route.day} />;
     case 'week': return <MyWeek />;
     case 'inbox': return <Inbox />;
     case 'profile': return <Profile />;

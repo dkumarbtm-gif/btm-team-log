@@ -72,6 +72,20 @@ describe('signing in', () => {
     expect((await seen<Person[]>((cb) => store.watchPeople(cb))).map((p) => p.email)).toEqual([KARAN, MEERA]);
   });
 
+  it('the same person reported again (tab back in view, hourly refresh) changes nothing and writes nothing', async () => {
+    const { store, api } = await open(MEERA);
+    const statuses: string[] = [];
+    const stop = store.onSession((s) => statuses.push(s.status));
+    await db.setNow('2026-12-18T07:00:00Z');
+    api.signInAs(MEERA);
+    api.signInAs(MEERA);
+    await new Promise((r) => setTimeout(r, 100));
+    stop();
+    expect(new Set(statuses)).toEqual(new Set(['in'])); // never back to Loading
+    const stamp = (await db.root('select last_sign_in_at from public.people where email = $1', [MEERA]))[0].last_sign_in_at;
+    expect(new Date(stamp).getTime()).toBe(Date.parse(NOW));
+  });
+
   it('signing out ends the session', async () => {
     const { store } = await open(MEERA);
     await store.signOut();

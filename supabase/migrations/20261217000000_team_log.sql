@@ -6,7 +6,9 @@
 -- Tests: tests/db (npm test), run against this file on PGlite.
 --
 -- Sign-in must be Supabase's Microsoft (azure) provider, locked to BTM's tenant, with a
--- @btm-financial.com address. Keep every other sign-in method (email, phone, anonymous) switched off.
+-- @btm-financial.com address. Keep every other sign-in method (email, phone, anonymous) switched off,
+-- and keep Auth's "Confirm email" and "Secure email change" on. Who is asking is the email on the
+-- account's Microsoft identity (btm.my_email), so changing an account's email grants nothing.
 -- As a second guard, other admins can give roles (admin, Director) only after a person's first
 -- sign-in; only the owner can make someone admin or Director straight away.
 
@@ -28,8 +30,14 @@ create function btm.owner() returns text language sql immutable set search_path 
 create function btm.btm_address(e text) returns boolean language sql immutable set search_path = '' as
   $$ select coalesce(e ~ '^[^@]+@btm-financial[.]com$', false) $$;
 
-create function btm.my_email() returns text language sql stable set search_path = '' as
-  $$ select lower(auth.jwt() ->> 'email') $$;
+-- Who is asking: the email Microsoft vouched for when this account signed in (its azure identity),
+-- and only while the token carries that same email. An account's own email can be changed through
+-- Supabase's user settings; its Microsoft identity can't, so nobody can become someone else that way.
+create function btm.my_email() returns text language sql stable security definer set search_path = '' as $$
+  select lower(i.email) from auth.identities i
+  where i.user_id = auth.uid() and i.provider = 'azure' and lower(i.email) = lower(auth.jwt() ->> 'email')
+  limit 1
+$$;
 
 -- Signed in with Microsoft (BTM's tenant only, set in Supabase's Azure provider) with a BTM address.
 create function btm.via_microsoft() returns boolean language sql stable set search_path = '' as $$

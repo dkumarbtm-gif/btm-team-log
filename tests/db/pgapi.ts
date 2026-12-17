@@ -28,11 +28,11 @@ export function createPgApi(db: Db): PgApi {
   const changeListeners = new Set<(t: Table) => void>();
   const signInCalls: string[][] = [];
 
-  const claims = (): Row =>
-    user ? { email: user.email, app_metadata: { provider: user.provider }, user_metadata: { full_name: user.name } } : {};
+  const claims = async (): Promise<Row> =>
+    (user?.email ? await db.claimsFor(user.email, user.provider, user.name ?? undefined) : {});
   const run = async (sql: string, params: unknown[]) => {
     try {
-      return await db.asClaims(claims(), sql, params);
+      return await db.asClaims(await claims(), sql, params);
     } catch (e) {
       throw new ApiError((e as { code?: string }).code ?? 'unknown', (e as Error).message);
     }
