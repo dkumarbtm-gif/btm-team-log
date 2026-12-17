@@ -41,7 +41,7 @@ export function App({ store, appUrl, autoTracker = true }: { store: DemoStore; a
         {store.mode === 'demo' && <DemoBanner store={store} session={session} />}
         {loadError && <div class="error-banner" role="alert">{loadError} <button class="btn-link" onClick={() => window.location.reload()}>Reload</button></div>}
         {session.status === 'loading' && <Loading />}
-        {session.status === 'signed-out' && <SignIn onSignIn={() => store.signIn()} />}
+        {session.status === 'signed-out' && <SignIn onSignIn={() => store.signIn()} error={session.error} />}
         {session.status === 'out' && <Out reason={session.reason} email={session.email} onSignOut={() => void store.signOut()} />}
         {session.status === 'in' && (
           <SessionContext.Provider value={session}>

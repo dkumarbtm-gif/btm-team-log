@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, screen } from '@testing-library/preact';
+import { cleanup, fireEvent, render, screen } from '@testing-library/preact';
 import { configState, type AppConfig } from '../../src/config';
 import { href, parseRoute } from '../../src/ui/route';
-import { signInErrorMessage } from '../../src/ui/Gate';
+import { SignIn, signInErrorMessage } from '../../src/ui/Gate';
 import { OWNER } from '../../src/lib/access';
 import { MEMBER, renderApp } from './helpers';
 
 afterEach(cleanup);
 
-const emptyCfg: AppConfig = { firebase: { apiKey: '', authDomain: '', projectId: '', appId: '' }, tenantId: '', appUrl: '' };
-const fullCfg: AppConfig = { firebase: { apiKey: 'k', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: 'a' }, tenantId: 't', appUrl: 'u' };
+const emptyCfg: AppConfig = { supabaseUrl: '', supabaseKey: '', appUrl: '' };
+const fullCfg: AppConfig = { supabaseUrl: 'https://abc.supabase.co', supabaseKey: 'sb_publishable_x', appUrl: 'u' };
 
 describe('routes', () => {
   it('reads and writes hash routes', () => {
@@ -27,16 +27,23 @@ describe('config', () => {
     expect(configState(emptyCfg, 'localhost')).toBe('demo');
     expect(configState(emptyCfg, '127.0.0.1')).toBe('demo');
     expect(configState(emptyCfg, 'dkumarbtm-gif.github.io')).toBe('not-set-up');
-    expect(configState({ ...fullCfg, tenantId: '' }, 'dkumarbtm-gif.github.io')).toBe('not-set-up');
+    expect(configState({ ...fullCfg, supabaseKey: ' ' }, 'dkumarbtm-gif.github.io')).toBe('not-set-up');
+    expect(configState({ ...fullCfg, supabaseUrl: '' }, 'dkumarbtm-gif.github.io')).toBe('not-set-up');
+    expect(configState({ appUrl: 'u' } as AppConfig, 'dkumarbtm-gif.github.io')).toBe('not-set-up');
     expect(configState(fullCfg, 'dkumarbtm-gif.github.io')).toBe('ready');
   });
 });
 
 describe('sign-in messages', () => {
-  it('explains a blocked or closed popup', () => {
-    expect(signInErrorMessage('auth/popup-blocked')).toBe('Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.');
-    expect(signInErrorMessage('auth/popup-closed-by-user')).toBe('The sign-in window was closed before you finished. Try again.');
-    expect(signInErrorMessage('auth/something-else')).toBe('Sign-in didn’t work. Try again, and if it keeps failing, ask Deepak.');
+  it('explains a cancelled sign-in, a lost connection, and anything else', () => {
+    expect(signInErrorMessage('access_denied')).toBe('Microsoft didn’t finish signing you in. Try again, and if it keeps happening, ask Deepak.');
+    expect(signInErrorMessage('network')).toBe('Couldn’t reach the sign-in service. Check your internet connection and try again.');
+    expect(signInErrorMessage('server_error')).toBe('Sign-in didn’t work. Try again, and if it keeps failing, ask Deepak.');
+  });
+
+  it('shows the reason when Microsoft sends someone back without signing them in', async () => {
+    render(<SignIn onSignIn={async () => {}} error="access_denied" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('Microsoft didn’t finish signing you in.');
   });
 });
 

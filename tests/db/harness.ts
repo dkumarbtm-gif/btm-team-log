@@ -20,6 +20,8 @@ export interface Db {
   /** Run SQL as a signed-in person (provider azure unless given). Returns the rows. */
   as(email: string | null, sql: string, params?: unknown[]): Promise<Row[]>;
   asProvider(email: string, provider: string, sql: string, params?: unknown[]): Promise<Row[]>;
+  /** Run SQL with exactly these token claims. */
+  asClaims(claims: Row, sql: string, params?: unknown[]): Promise<Row[]>;
   /** Run SQL as the database owner (no row-level security), for setting up and checking. */
   root(sql: string, params?: unknown[]): Promise<Row[]>;
   /** Fix the database clock (btm.now()); null goes back to the real clock. */
@@ -55,6 +57,7 @@ export async function newDb(): Promise<Db> {
     as: (email, sql, params) =>
       run(email ? { email, app_metadata: { provider: 'azure' }, user_metadata: { full_name: 'Deepak Kumar' } } : {}, sql, params),
     asProvider: (email, provider, sql, params) => run({ email, app_metadata: { provider } }, sql, params),
+    asClaims: (claims, sql, params) => run(claims, sql, params),
     async root(sql, params = []) {
       await pg.exec('reset role');
       return (await pg.query<Row>(sql, params)).rows;

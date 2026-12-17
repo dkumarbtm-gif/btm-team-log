@@ -54,7 +54,8 @@ export const MSG = {
   commentLength: 'Write a comment of up to 500 characters.',
   commentNotYours: 'You can delete only your own comments.',
   commentGone: 'That comment no longer exists.',
-  mailAllow: 'Microsoft will ask you to allow sending from your Outlook. Then click Send again.',
+  mailAllow: 'Microsoft will ask you to allow sending from your Outlook. Then open the invite again and click Send.',
+  offline: 'Couldn’t reach the database. Check your internet connection and try again.',
   loadFailed: 'Some of the team log couldn’t load. Check your internet connection and reload the page. If the app was only just set up, the database can need a few minutes to get ready.',
 } as const;
 

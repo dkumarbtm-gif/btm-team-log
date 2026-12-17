@@ -4,12 +4,9 @@ import { MicrosoftMark, SignInPage } from './SignInPage';
 
 export function signInErrorMessage(code: string): string {
   switch (code) {
-    case 'auth/popup-blocked':
-      return 'Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.';
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return 'The sign-in window was closed before you finished. Try again.';
-    case 'auth/network-request-failed':
+    case 'access_denied':
+      return 'Microsoft didn’t finish signing you in. Try again, and if it keeps happening, ask Deepak.';
+    case 'network':
       return 'Couldn’t reach the sign-in service. Check your internet connection and try again.';
     default:
       return 'Sign-in didn’t work. Try again, and if it keeps failing, ask Deepak.';
@@ -24,9 +21,10 @@ const OUT: Record<AccessOutReason, string> = {
   'wrong-provider': 'Please sign in with your BTM Microsoft account.',
 };
 
-export function SignIn({ onSignIn }: { onSignIn: () => Promise<void> }) {
+/** `error` is the code Microsoft sent back when a sign-in didn't finish. */
+export function SignIn({ onSignIn, error: returned }: { onSignIn: () => Promise<void>; error?: string }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(returned ? signInErrorMessage(returned) : '');
   const go = async () => {
     setBusy(true);
     setError('');

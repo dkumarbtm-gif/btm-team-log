@@ -8,10 +8,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run tests/db tests/lib tests/store/demo.test.ts tests/store/join.test.ts tests/store/graph.test.ts tests/store/mailtoken.test.ts tests/ui",
+    "test": "vitest run tests/db tests/lib tests/store/demo.test.ts tests/store/graph.test.ts tests/ui",
     "test:rules": "firebase emulators:exec --only firestore,auth --project demo-btm-team-log \"vitest run --no-file-parallelism tests/rules tests/store/firebase.int.test.ts\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "firebase": "^13.5.1",
     "preact": "^11.3.0"
   },

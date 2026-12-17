@@ -12,7 +12,7 @@ async function start() {
     if (state === 'not-set-up') { render(<NotSetUp />, root); return; }
     const store = state === 'demo'
       ? (await import('./store/demo')).createDemoStore()
-      : (await import('./store/firebase')).createFirebaseStore(cfg);
+      : (await import('./store/supabase')).createSupabaseStore((await import('./store/api')).createSupabaseApi(cfg.supabaseUrl, cfg.supabaseKey));
     render(<App store={store} appUrl={cfg.appUrl} />, root);
   } catch (e) {
     console.error(e);
