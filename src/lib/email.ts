@@ -1,10 +1,12 @@
 // The branded invite email, in the BTM Growth Desk / Sales Desk email style: table layout with inline
 // styles so it renders in Outlook (desktop, web, mobile), Gmail and Apple Mail. Pictures are inline
-// attachments: cid:btm-logo (the BTM Financial logo) and cid:btm-sig-photo (the sender's photo).
+// attachments: cid:btm-ribbons (the green ribbon band, after Deepak's reference
+// design-reference/deepak-ref-green-ribbons.webp), cid:btm-logo (the BTM Financial logo) and
+// cid:btm-sig-photo (the sender's photo).
 
 const C = {
-  ink: '#0F2420', ink2: '#1B3832', text: '#33413D', muted: '#6B7773', line: '#E4E0D6',
-  paper: '#F4F1EA', card: '#FFFFFF', green: '#1E8C5A', greenDark: '#16704A',
+  ink: '#16300D', ink2: '#1F3D14', text: '#2F3A2A', muted: '#66705C', line: '#E3DCC4',
+  paper: '#F6F2E4', card: '#FFFFFF', green: '#2E6B12', greenDark: '#1E5A0E', cream: '#F5F1E2',
 };
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif";
@@ -104,7 +106,7 @@ ${small(`Your log is visible to you, your team leader, Directors and admins. If 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.paper}" style="border-collapse:collapse;background:${C.paper}">
 <tr><td align="center" style="padding:32px 12px 40px">
   <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;width:600px;max-width:600px">
-    <tr><td bgcolor="${C.ink}" style="background:${C.ink};height:5px;line-height:5px;font-size:5px;border-radius:14px 14px 0 0">&nbsp;</td></tr>
+    <tr><td bgcolor="${C.cream}" style="background:${C.cream};line-height:0;font-size:0;border-radius:14px 14px 0 0;border:1px solid ${C.line};border-bottom:0"><img src="cid:btm-ribbons" width="600" height="120" alt="" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;border-radius:14px 14px 0 0"></td></tr>
     <tr><td bgcolor="#ffffff" style="background:#ffffff;padding:22px 40px 18px;border-left:1px solid ${C.line};border-right:1px solid ${C.line}" class="pad">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr>
         <td valign="middle" style="width:140px">

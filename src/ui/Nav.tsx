@@ -34,7 +34,7 @@ export function Nav({ current }: { current: Route['name'] }) {
   return (
     <nav class="nav" aria-label="Main">
       <div class="brand">
-        <img class="nav-logo" src={`${import.meta.env.BASE_URL}brand/btm-logo-white.webp`} alt="BTM Financial" width={97} height={40} />
+        <img class="nav-logo" src={`${import.meta.env.BASE_URL}brand/btm-logo-ink.png`} alt="BTM Financial" width={97} height={40} />
         <span class="brand-name">Team Log</span>
       </div>
       <div class="nav-groups">

@@ -28,6 +28,12 @@ describe('the branded invite email', () => {
     expect(plain.html).toContain('Hi &lt;b&gt;Asha&lt;/b&gt;,');
     expect(plain.html).not.toContain('<b>Asha</b>');
   });
+  it('opens with the green ribbon band, an inline picture, on a cream page', () => {
+    expect(e.html).toMatch(/<img src="cid:btm-ribbons" width="600" height="120" alt=""/);
+    expect(e.html).toContain('background:#F6F2E4'); // cream page, also the colour shown when pictures are off
+    expect(e.html).not.toContain('#0F2420;height:5px'); // the old dark top bar is gone
+  });
+
   it('has a plain-text version too', () => {
     expect(e.text).toContain(url);
     expect(e.text).toContain('Hi Arun,');

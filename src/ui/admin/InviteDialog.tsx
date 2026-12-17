@@ -29,17 +29,20 @@ export function InviteDialog({ person, onClose }: { person: Person | null; onClo
   busyRef.current = busy;
   const [error, setError] = useState('');
   const [logo, setLogo] = useState('');
+  const [ribbons, setRibbons] = useState('');
   const [sent, setSent] = useState('');
   const to = person ?? me;
   const local = store.mode === 'demo';
   const email = inviteEmail({ to, appUrl, sender: { name: me.name, title: me.title, email: me.email, hasPhoto: !!me.photo } });
   const preview = email.html
     // The preview frame is sandboxed, so its pictures are embedded rather than fetched.
+    .replace(/cid:btm-ribbons/g, ribbons || `${window.location.origin}${base}brand/email-ribbons.png`)
     .replace(/cid:btm-logo/g, logo || `${window.location.origin}${base}brand/btm-logo-ink.png`)
     .replace(/cid:btm-sig-photo/g, me.photo ?? '');
 
   useEffect(() => {
     fileBase64(`${base}brand/btm-logo-ink.png`).then((b) => setLogo(`data:image/png;base64,${b}`)).catch(() => {});
+    fileBase64(`${base}brand/email-ribbons.png`).then((b) => setRibbons(`data:image/png;base64,${b}`)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export function InviteDialog({ person, onClose }: { person: Person | null; onClo
 
   const inlineFiles = (): InlineFile[] => {
     const files: InlineFile[] = [{ cid: 'btm-logo', name: 'btm-logo.png', type: 'image/png', base64: logo.split(',')[1] }];
+    if (ribbons) files.push({ cid: 'btm-ribbons', name: 'ribbons.png', type: 'image/png', base64: ribbons.split(',')[1] });
     if (me.photo) files.push({ cid: 'btm-sig-photo', name: 'photo.jpg', type: 'image/jpeg', base64: me.photo.split(',')[1] });
     return files;
   };
