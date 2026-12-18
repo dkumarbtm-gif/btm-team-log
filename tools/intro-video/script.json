@@ -1,6 +1,6 @@
 {
   "title": "BTM Team Log: how it works",
-  "voice": "Heart",
+  "voice": "Adam (ElevenLabs)",
   "scenes": [
     { "id": "title", "kind": "title", "lead": 0.9, "tail": 0.6, "sentences": [
       { "text": "Welcome to BTM Team Log." },
