@@ -1,0 +1,35 @@
+{
+  "title": "BTM Team Log: how it works",
+  "voice": "Heart",
+  "scenes": [
+    { "id": "title", "kind": "title", "lead": 0.9, "tail": 0.6, "sentences": [
+      { "text": "Welcome to BTM Team Log." },
+      { "text": "In about ninety seconds, here is how it works." } ] },
+    { "id": "dashboard", "kind": "clip", "lead": 0.7, "tail": 0.8, "sentences": [
+      { "text": "Start on the Dashboard.", "label": "Dashboard" },
+      { "text": "It shows everyone at a glance.", "label": "Everyone at a glance" },
+      { "text": "Use the department filter to focus on one team.", "label": "Filter by department" },
+      { "text": "Each person's card shows their status today, and how many days they have logged this week.", "label": "Status today, days this week" } ] },
+    { "id": "team", "kind": "clip", "lead": 0.7, "tail": 0.8, "sentences": [
+      { "text": "Team today lists what each person is working on right now.", "label": "Team today" },
+      { "text": "Team week lays the whole week out in one grid.", "label": "Team week" } ] },
+    { "id": "person", "kind": "clip", "lead": 0.7, "tail": 0.8, "sentences": [
+      { "text": "Click a name to open their summary.", "label": "A person's summary" },
+      { "text": "Switch between week and month.", "label": "Week and month" },
+      { "text": "On the right, you see their profile, and the projects they work on, with descriptions and links.", "label": "Profile and projects" } ] },
+    { "id": "strip", "kind": "clip", "lead": 0.7, "tail": 0.8, "sentences": [
+      { "text": "Departments keep teams tidy.", "label": "Departments" },
+      { "text": "On a person's page, the department strip shows their colleagues.", "label": "The department strip" },
+      { "text": "One click, and you are on to the next person.", "label": "One click to the next person" } ] },
+    { "id": "log", "kind": "clip", "lead": 0.7, "tail": 3.0, "sentences": [
+      { "text": "Now, how a member logs their day.", "label": "How a member logs a day" },
+      { "text": "Type the task in one line.", "label": "One line per task" },
+      { "text": "Pick a project from your own list, or type a new one.", "label": "Your own projects" },
+      { "text": "Add details if you want: notes, links, next steps.", "label": "Add details" },
+      { "text": "Then choose Log task.", "label": "Log task" },
+      { "text": "On My projects, you can edit each project's description and links any time.", "label": "My projects: description and links" } ] },
+    { "id": "close", "kind": "close", "lead": 0.8, "tail": 1.6, "sentences": [
+      { "text": "That is all." },
+      { "text": "A few lines a day, and everyone stays in the picture." } ] }
+  ]
+}

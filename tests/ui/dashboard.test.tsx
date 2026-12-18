@@ -1,11 +1,20 @@
 // @vitest-environment jsdom
 // The Dashboard: everyone (or a leader's team) at a glance, today and this week.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { OWNER } from '../../src/lib/access';
+import { introVideo, introVideoUrls } from '../../src/lib/intro-video';
 import { DIRECTOR, MEMBER, renderApp } from './helpers';
+
+// The button tests don't depend on which video is configured.
+vi.mock('../../src/lib/intro-video', async (orig) => {
+  const real = await orig<typeof import('../../src/lib/intro-video')>();
+  return { ...real, introVideo: () => real.introVideoUrls('abc123XYZ_-') };
+});
 
 afterEach(cleanup);
 const KARAN = 'member2@btm-financial.com';
+const ADMIN = 'admin@btm-financial.com';
 const cards = () => within(screen.getByRole('region', { name: 'People' })).getAllByRole('link');
 const names = () => cards().map((c) => c.querySelector('.dash-card-name')?.textContent);
 const count = (label: string) => Number(within(screen.getByRole('group', { name: label })).getByText(/^\d+$/).textContent);
@@ -50,5 +59,65 @@ describe('the Dashboard', () => {
     renderApp(MEMBER, '#/dashboard');
     expect(screen.queryByRole('heading', { name: 'Dashboard' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
+  });
+});
+
+describe('Watch how it works (the intro video)', () => {
+  const button = () => screen.queryByRole('button', { name: 'Watch how it works' });
+
+  it('is on the Dashboard for Directors, admins and the owner, and opens the video with captions in a dialog', () => {
+    for (const who of [DIRECTOR, ADMIN, OWNER]) {
+      renderApp(who, '#/dashboard');
+      expect(button(), who).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(button()!);
+      const dialog = screen.getByRole('dialog', { name: 'How BTM Team Log works' });
+      const frame = within(dialog).getByTitle('BTM Team Log: how it works') as HTMLIFrameElement;
+      expect(frame.getAttribute('src')).toBe(introVideo()!.embedUrl);
+      expect(frame.hasAttribute('allowfullscreen') || frame.getAttribute('allow')?.includes('fullscreen')).toBe(true);
+      expect(within(dialog).getByRole('link', { name: /Open on YouTube/ }).getAttribute('href')).toBe(introVideo()!.watchUrl);
+      cleanup();
+    }
+  });
+
+  it('closes with the Close button, with Escape, and by clicking outside, and the video stops', () => {
+    renderApp(DIRECTOR, '#/dashboard');
+    fireEvent.click(button()!);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('iframe')).toBeNull(); // removed, so the sound stops
+    fireEvent.click(button()!);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(button()!);
+    fireEvent.click(document.querySelector('.dialog-backdrop')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('is not shown to team leaders or members', () => {
+    renderApp(KARAN, '#/dashboard'); // a team leader sees the Dashboard, but not the video button
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
+    expect(button()).toBeNull();
+    cleanup();
+    renderApp(MEMBER, '#/today');
+    expect(button()).toBeNull();
+  });
+});
+
+describe('the video address', () => {
+  it('embeds YouTube through the no-cookie host with captions on, and links to the plain watch page', () => {
+    const v = introVideoUrls('abc123XYZ_-');
+    const e = new URL(v.embedUrl);
+    expect(e.origin).toBe('https://www.youtube-nocookie.com');
+    expect(e.pathname).toBe('/embed/abc123XYZ_-');
+    expect(e.searchParams.get('cc_load_policy')).toBe('1');
+    expect(e.searchParams.get('rel')).toBe('0');
+    expect(v.watchUrl).toBe('https://www.youtube.com/watch?v=abc123XYZ_-');
+  });
+
+  it('refuses anything that is not a YouTube video id', () => {
+    expect(() => introVideoUrls('')).toThrow();
+    expect(() => introVideoUrls('a/../b')).toThrow();
+    expect(() => introVideoUrls('abc"onload="x')).toThrow();
   });
 });

@@ -142,7 +142,9 @@ and only you can have tasks older than 7 days or up to 250 characters long.
 - **Dashboard** (Directors and admins see everyone; team leaders see their team): today's numbers (on
   the team, logged today, not logged yet, with overdue work), department chips to narrow it down, and a
   card per person with their department, today's state, what they've done today and this week's days
-  logged. Click a card to open the person.
+  logged. Click a card to open the person. Directors, admins and the owner also get a **Watch how it
+  works** button here: it opens the 90-second intro video (an unlisted YouTube video, with captions on)
+  in a pop-up. Team leaders and members don't see it.
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
@@ -264,7 +266,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (297 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (302 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.
@@ -307,6 +309,12 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
   drawing (`tools/draw-ribbons.mjs` makes `public/brand/ribbons.svg` and the email band
   `public/brand/email-ribbons.png`).
 
+- Intro video: https://in.pinterest.com/pin/1152077148463396779/ (a video pin by PING Studio, approved by
+  Deepak on 17 Dec 2026: a lavender gradient backdrop, real app screens as slightly tilted cards, a big
+  gliding cursor, one beat per feature with smooth zoom-ins). The motion and look are ours: the sign-in
+  page's own shapes and type on the title and closing cards, and screens of this app with made-up
+  sample data. Picture and notes: `design-reference/intro-video-reference.md`.
+
 Only the layout, type and colour system were taken from these references; no words, names, photos or logos.
 
 The **Assign a task** card, the comments under a line and the **Inbox** (added 17 Dec 2026) have no pin
@@ -321,6 +329,8 @@ status labels' tinted tags, and the lime green).
 | `public/app-config.json` | The Supabase project the site uses: its URL and publishable key (not secret). |
 | `src/lib/` | India-time dates, line rules, who gets in and who may assign or comment (`collab.ts`), the invite email. |
 | `src/store/` | `supabase.ts` (the real data) and `api.ts` (its connection to Supabase), `demo.ts` (the local preview on this Mac), `checks.ts` (shared messages). |
+| `src/lib/intro-video.ts` | The intro video's YouTube id (`INTRO_VIDEO_ID`) and its player and watch addresses. |
+| `tools/intro-video/` | How the intro video is made (not part of the website): see its README. |
 | `src/ui/` | The pages (`summary/` is the summary board, `my/Inbox.tsx` the Inbox, `SignInPage.tsx` the sign-in page). |
 | `public/brand/`, `public/fonts/` | The BTM logo and mark, and the Outfit font with its open font licence (`Outfit-OFL.txt`). |
 | `tests/` | All the tests (`tests/db/` runs the real database on PGlite). |

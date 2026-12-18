@@ -4,10 +4,12 @@ import { isOverdue, linesForDay } from '../../lib/items';
 import { summarize } from '../../lib/summary';
 import type { Item, Person } from '../../store/types';
 import { useSession, useStore, useToday, useWatch } from '../context';
+import { introVideo } from '../../lib/intro-video';
 import { Avatar } from '../parts/Avatar';
 import { LoadingCard } from '../parts/LoadingCard';
 import { href } from '../route';
 import { byName } from './TeamToday';
+import { VideoDialog } from './VideoDialog';
 
 const ALL = '*';
 const NONE = '';
@@ -29,13 +31,20 @@ export function Dashboard() {
   const week = useWatch<Item[] | null>((cb) => store.watchDays({ from: days[0], to: today }, cb), [store, days[0], today, teamKey], null);
   const open = useWatch<Item[] | null>((cb) => store.watchOpen({}, cb), [store, teamKey], null);
   const [dept, setDept] = useState(ALL);
+  const [watching, setWatching] = useState(false);
+  // The intro video is for Directors, admins and the owner; team leaders and members don't get the button.
+  const video = access.seesAll ? introVideo() : null;
   const head = (
-    <div class="page-head">
-      <div>
-        <h1 class="page-title">Dashboard</h1>
-        <p class="page-sub">{access.seesAll ? 'Everyone' : 'Your team'} · {formatDay(today)} · India time</p>
+    <>
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Dashboard</h1>
+          <p class="page-sub">{access.seesAll ? 'Everyone' : 'Your team'} · {formatDay(today)} · India time</p>
+        </div>
+        {video && <button class="btn btn-primary" type="button" onClick={() => setWatching(true)}><span aria-hidden="true">▶ </span>Watch how it works</button>}
       </div>
-    </div>
+      {watching && video && <VideoDialog video={video} onClose={() => setWatching(false)} />}
+    </>
   );
   if (!people || !week || !open) return <>{head}<LoadingCard /></>;
 

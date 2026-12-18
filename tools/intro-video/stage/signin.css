@@ -1,0 +1,70 @@
+/* A snapshot of the app's sign-in page styles (src/styles.css): the title and closing cards use the real thing. */
+.signin { min-height: 100vh; background: #bdb9ff; padding: clamp(12px, 3vw, 40px); font-family: 'Outfit', var(--font); color: #15151d; }
+.signin-frame { position: relative; overflow: hidden; max-width: 1180px; margin: 0 auto; min-height: calc(100vh - 2 * clamp(12px, 3vw, 40px)); background: #f9f9fd; border-radius: 28px; padding: 24px clamp(18px, 4vw, 44px) 56px; display: flex; flex-direction: column; align-items: center; }
+.signin-top { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: clamp(24px, 6vh, 64px); }
+.signin-logo { height: 58px; width: auto; }
+.signin-pill { border: 1.5px solid #d4d4de; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 700; color: #15151d; background: #fff; white-space: nowrap; }
+
+.hero { margin: 0; font-weight: 700; font-size: clamp(40px, 8.4vw, 112px); line-height: 1.08; letter-spacing: -0.04em; display: flex; flex-direction: column; align-items: center; gap: 0.06em; text-align: center; }
+.hero-line { display: inline-flex; align-items: center; gap: 0.12em; white-space: nowrap; }
+.shape { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.circle { width: 0.9em; height: 0.9em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.circle-green { background: #5ec47c; }
+.circle-yellow { background: #fcc83f; margin-right: 0.08em; }
+.arrow { width: 0.52em; height: 0.52em; }
+.pill { height: 0.9em; border-radius: 999px; }
+.pill-gradient { width: 1.7em; margin-left: -0.28em; background: linear-gradient(90deg, #3d6bff 0%, #6d5cff 55%, #e46fae 100%); justify-content: flex-end; padding-right: 0.06em; box-shadow: 0 0.06em 0.18em rgba(61, 107, 255, 0.25); }
+.knob { width: 0.78em; height: 0.78em; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff 0%, #eef0f6 70%, #dfe3ec 100%); box-shadow: inset 0 0 0 0.05em #fff, 0 0.05em 0.12em rgba(20, 20, 30, 0.18); position: relative; }
+.knob::after { content: ''; position: absolute; inset: 0.16em; border-radius: 50%; border: 0.025em solid #9cc6ff; border-right-color: transparent; }
+.glass-pill { position: absolute; left: 0.5em; width: 0.95em; height: 0.46em; border-radius: 999px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.98)); box-shadow: 0 0.05em 0.15em rgba(20, 20, 30, 0.15); display: grid; place-items: center; }
+.dash { width: 0.42em; height: 0.055em; border-radius: 0.05em; background: #15151d; }
+.slider { width: 1.55em; height: 0.52em; border: 0.055em solid #15151d; border-radius: 999px; margin-left: 0.06em; }
+.slider-dot { width: 0.24em; height: 0.24em; border-radius: 50%; background: #5ec47c; box-shadow: -0.32em 0 0 -0.105em #15151d, 0.32em 0 0 -0.105em #15151d; }
+.twin { width: 1.55em; height: 0.9em; margin-right: 0.04em; }
+.twin .circle { position: absolute; top: 0; }
+.circle-purple { left: 0; background: radial-gradient(circle at 30% 30%, #b06bff, #ff6fa6 70%, #ffa26b); }
+.circle-sky { left: 0.62em; background: radial-gradient(circle at 60% 40%, #bfe3ff, #7fbfff); opacity: 0.95; }
+.key-pill { position: absolute; left: 0.36em; top: 50%; transform: translateY(-50%); width: 0.78em; height: 0.44em; border-radius: 999px; background: #fff; box-shadow: 0 0.05em 0.16em rgba(20, 20, 30, 0.22); display: grid; place-items: center; }
+.key-mark { font-size: 0.24em; font-weight: 700; color: #15151d; line-height: 1; }
+.connector { position: absolute; pointer-events: none; border-color: #15151d; border-style: dashed; border-width: 0; }
+.connector-down { top: 50%; left: 50%; width: 1.65em; height: 1.02em; border-left-width: 0.035em; border-bottom-width: 0.035em; border-bottom-left-radius: 0.32em; }
+.tip { position: absolute; width: 0; height: 0; }
+.tip-right { right: -0.06em; bottom: -0.085em; border-top: 0.07em solid transparent; border-bottom: 0.07em solid transparent; border-left: 0.11em solid #3d6bff; }
+.connector-up { left: 100%; bottom: 50%; width: 1.1em; height: 0.95em; border-bottom-width: 0.035em; border-right-width: 0.035em; border-bottom-right-radius: 0.32em; }
+.cursor { position: absolute; top: -0.22em; right: -0.2em; width: 0.32em; height: 0.32em; }
+.sparkle { position: absolute; width: clamp(18px, 3vw, 34px); height: clamp(18px, 3vw, 34px); pointer-events: none; }
+.s1 { left: 14%; top: 62%; }
+.s2 { left: 24%; top: 76%; width: clamp(14px, 2.2vw, 26px); }
+.s3 { right: 16%; top: 66%; }
+.s4 { right: 24%; top: 78%; width: clamp(14px, 2.2vw, 26px); }
+
+.signin-lead { max-width: 520px; text-align: center; font-size: 18px; line-height: 1.6; color: #33333d; margin: clamp(28px, 5vh, 48px) 0 24px; }
+.signin-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.signin-cta { display: inline-flex; align-items: center; gap: 10px; background: #16161d; color: #fff; border: 0; border-radius: 999px; padding: 15px 26px; font: 700 16px/1 'Outfit', var(--font); cursor: pointer; box-shadow: 0 6px 18px -6px rgba(22, 22, 29, 0.45); }
+.signin-cta:hover { background: #2a2a35; }
+.signin-cta:disabled { opacity: 0.7; cursor: default; }
+.ms-mark { flex: none; background: #fff; border-radius: 3px; padding: 1px; }
+.signin-hint { margin: 0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; color: #2d2d38; }
+.signin .form-error { max-width: 420px; text-align: center; }
+.signin-note { max-width: 440px; margin: 0; text-align: center; font-size: 13px; color: #4b4b57; }
+@keyframes signin-rise { from { opacity: 0; translate: 0 0.4em; } to { opacity: 1; translate: 0 0; } }
+@keyframes signin-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -0.07em; } }
+@keyframes signin-slide { 0%, 40%, 100% { translate: 0 0; } 60%, 85% { translate: var(--slide) 0; } }
+@keyframes signin-draw { from { clip-path: inset(0 100% 100% 0); } to { clip-path: inset(-0.3em); } }
+@keyframes signin-draw-up { from { clip-path: inset(100% 100% 0 0); } to { clip-path: inset(-0.3em); } }
+@keyframes signin-twinkle { 0%, 100% { scale: 1; rotate: 0deg; opacity: 1; } 50% { scale: 0.72; rotate: 25deg; opacity: 0.7; } }
+.signin .hero-line { animation: signin-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.signin .hero-line:nth-child(2) { animation-delay: 0.15s; }
+.signin .hero-line:nth-child(3) { animation-delay: 0.3s; }
+.signin .signin-lead { animation: signin-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both; }
+.signin .shape { animation: signin-float 5s ease-in-out 1s infinite; }
+.signin .hero-line:nth-child(2) .shape { animation-delay: 1.6s; }
+.signin .hero-line:nth-child(3) .shape { animation-delay: 2.2s; }
+.signin .knob { --slide: -0.78em; animation: signin-slide 4.5s ease-in-out 1.2s infinite; }
+.signin .slider-dot { --slide: 0.42em; animation: signin-slide 4.5s ease-in-out 2s infinite; }
+.signin .connector { animation: signin-draw 0.9s ease-out 1s both; }
+.signin .connector-up { animation-name: signin-draw-up; animation-delay: 1.3s; }
+.signin .sparkle { animation: signin-twinkle 3.2s ease-in-out infinite; }
+.signin .s2 { animation-delay: 0.8s; }
+.signin .s3 { animation-delay: 1.6s; }
+.signin .s4 { animation-delay: 2.4s; }
