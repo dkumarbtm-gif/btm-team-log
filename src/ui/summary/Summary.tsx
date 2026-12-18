@@ -23,7 +23,9 @@ export function Summary({ email }: { email: string }) {
   const { me, team, access } = useSession();
   const today = useToday();
   const projects = useProjects();
-  const [period, setPeriod] = useState<'week' | 'month'>('week');
+  // Directors, admins and the owner see the month first (the big picture), then the week; everyone else the week first.
+  const monthFirst = access.seesAll;
+  const [period, setPeriod] = useState<'week' | 'month'>(monthFirst ? 'month' : 'week');
   const [picked, setAnchor] = useState<string | null>(null);
   const days = period === 'week' ? weekDays(picked ?? today) : monthDays(picked ?? today);
   const last = days[days.length - 1];
@@ -50,8 +52,9 @@ export function Summary({ email }: { email: string }) {
         </div>
         <div class="toolbar">
           <div class="seg" role="group" aria-label="Period">
-            <button type="button" aria-pressed={period === 'week'} onClick={() => choose('week')}>Week</button>
-            <button type="button" aria-pressed={period === 'month'} onClick={() => choose('month')}>Month</button>
+            {(monthFirst ? (['month', 'week'] as const) : (['week', 'month'] as const)).map((p) => (
+              <button key={p} type="button" aria-pressed={period === p} onClick={() => choose(p)}>{p === 'week' ? 'Week' : 'Month'}</button>
+            ))}
           </div>
           {period === 'week'
             ? <WeekSwitcher anchor={days[0]} setAnchor={setAnchor} today={today} />

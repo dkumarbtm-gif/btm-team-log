@@ -42,6 +42,12 @@ Open the website and click **Sign in with Microsoft** (the dark button under the
 the team" headline). The page goes to Microsoft: pick your BTM account (or sign in to it), and it
 brings you straight back, signed in. There's no separate password for this app.
 
+What you see first depends on who you are. Directors, admins and the owner (everyone who sees everyone) land
+on the **Dashboard**, their side menu starts with the Team group (Dashboard, Team today, Team week, Overdue)
+above Me, and every summary opens on the **Month**, with the switch reading **Month · Week**. Team leaders and
+members land on **My day**, keep the menu as it is (Me, then My team for leaders) and see the **Week** first.
+A page named in the address is always opened as asked.
+
 The sign-in page itself doesn't load any video. After someone signs in, the intro video (the same one as the
 Dashboard's **Watch how it works**) opens in a pop-up once for that person in that browser (remembered per
 email in the browser), for members, team leaders, Directors and admins alike. **Watch the intro**, in the side
@@ -277,7 +283,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (318 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (326 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

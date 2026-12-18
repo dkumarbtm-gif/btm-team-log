@@ -22,12 +22,14 @@ export function Nav({ current }: { current: Route['name'] }) {
     ] },
   ];
   if (access.seesAll || team.length > 0) {
-    groups.push({ title: access.seesAll ? 'Team' : 'My team', links: [
+    const teamGroup: { title: string; links: Link[] } = { title: access.seesAll ? 'Team' : 'My team', links: [
       { route: { name: 'dashboard' }, label: 'Dashboard' },
       { route: { name: 'team' }, label: 'Team today' },
       { route: { name: 'team-week' }, label: 'Team week' },
       { route: { name: 'overdue' }, label: 'Overdue' },
-    ] });
+    ] };
+    // Directors, admins and the owner start from the team, so their Team group goes above Me.
+    if (access.seesAll) groups.unshift(teamGroup); else groups.push(teamGroup);
   }
   if (access.admin) {
     groups.push({ title: 'Admin', links: [{ route: { name: 'people' }, label: 'People' }] });

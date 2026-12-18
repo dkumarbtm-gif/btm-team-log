@@ -83,7 +83,7 @@ describe('a person\'s page', () => {
   it('opens on their summary, with their log below', () => {
     renderApp(OWNER, '#/person/member1%40btm-financial.com');
     expect(screen.getByRole('heading', { name: 'Meera Iyer' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Done this week' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Done this month' })).toBeTruthy(); // Directors, admins and the owner open on the month
     expect(screen.getByRole('region', { name: 'Fri 18 Dec' })).toBeTruthy();
   });
 

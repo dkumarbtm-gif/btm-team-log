@@ -8,12 +8,12 @@ export type Route =
 
 const SIMPLE = ['summary', 'today', 'week', 'inbox', 'profile', 'dashboard', 'team', 'team-week', 'overdue', 'people', 'projects'] as const;
 
-export function parseRoute(hash: string): Route {
+/** The page the address names; `fallback` is what an address with no page (or an unknown one) means. */
+export function parseRoute(hash: string, fallback: Route = { name: 'today' }): Route {
   const parts = hash.replace(/^#\/?/, '').split('/');
   if (parts[0] === 'person' && parts[1]) return { name: 'person', email: decodeURIComponent(parts[1]) };
   if (parts[0] === 'today' && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? '')) return { name: 'today', day: parts[1] };
-  const name = (SIMPLE as readonly string[]).includes(parts[0]) ? (parts[0] as (typeof SIMPLE)[number]) : 'today';
-  return { name };
+  return (SIMPLE as readonly string[]).includes(parts[0]) ? { name: parts[0] as (typeof SIMPLE)[number] } : fallback;
 }
 
 export function href(r: Route): string {
@@ -22,12 +22,12 @@ export function href(r: Route): string {
   return `#/${r.name}`;
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
+export function useRoute(fallback?: Route): Route {
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const on = () => setRoute(parseRoute(window.location.hash));
+    const on = () => setHash(window.location.hash);
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  return route;
+  return parseRoute(hash, fallback);
 }

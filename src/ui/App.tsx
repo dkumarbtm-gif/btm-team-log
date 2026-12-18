@@ -34,7 +34,8 @@ export function App({ store, appUrl, autoTracker = true }: { store: DemoStore; a
   const [loadError, setLoadError] = useState('');
   useEffect(() => store.onSession(setSession), [store]);
   useEffect(() => store.onError(setLoadError), [store]);
-  const route = useRoute();
+  // Directors, admins and the owner (everyone who sees everyone) land on the Dashboard; everyone else on My day.
+  const route = useRoute(session.status === 'in' && session.access.seesAll ? { name: 'dashboard' } : { name: 'today' });
 
   return (
     <StoreContext.Provider value={store}>
