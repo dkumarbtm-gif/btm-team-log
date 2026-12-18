@@ -1,6 +1,7 @@
 import { href, type Route } from './route';
 import type { InboxEntry } from '../store/types';
 import { useSession, useStore, useWatch } from './context';
+import { useIntro } from './Intro';
 import { Avatar } from './parts/Avatar';
 
 type Link = { route: Route; label: string; count?: number };
@@ -8,6 +9,7 @@ type Link = { route: Route; label: string; count?: number };
 export function Nav({ current }: { current: Route['name'] }) {
   const store = useStore();
   const { me, access, team } = useSession();
+  const intro = useIntro();
   const inbox = useWatch<InboxEntry[]>((cb) => store.watchInbox(cb), [store], []);
   const groups: Array<{ title: string; links: Link[] }> = [
     { title: 'Me', links: [
@@ -59,6 +61,7 @@ export function Nav({ current }: { current: Route['name'] }) {
           </span>
         </a>
         <button class="btn btn-ghost-dark" onClick={() => void store.signOut()}>Sign out</button>
+        {intro.available && <button class="link-btn nav-intro" type="button" onClick={intro.watch}><span aria-hidden="true">▶ </span>Watch the intro</button>}
       </div>
     </nav>
   );

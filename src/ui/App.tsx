@@ -4,6 +4,7 @@ import { OWNER } from '../lib/access';
 import { AppUrlContext, SessionContext, StoreContext, useStore, useToday } from './context';
 import { claimDailyRun, syncMessage, syncTracker } from './summary/tracker-sync';
 import { Loading, Out, SignIn } from './Gate';
+import { IntroProvider } from './Intro';
 import { Nav } from './Nav';
 import { useRoute, type Route } from './route';
 import { screenFor } from './screens';
@@ -45,7 +46,9 @@ export function App({ store, appUrl, autoTracker = true }: { store: DemoStore; a
         {session.status === 'out' && <Out reason={session.reason} email={session.email} onSignOut={() => void store.signOut()} />}
         {session.status === 'in' && (
           <SessionContext.Provider value={session}>
-            <Shell route={allowedRoute(route, session)} autoTracker={autoTracker && session.access.isOwner} />
+            <IntroProvider>
+              <Shell route={allowedRoute(route, session)} autoTracker={autoTracker && session.access.isOwner} />
+            </IntroProvider>
           </SessionContext.Provider>
         )}
       </AppUrlContext.Provider>
@@ -57,7 +60,7 @@ function Shell({ route, autoTracker }: { route: Route; autoTracker: boolean }) {
   return (
     <div class="shell">
       <Nav current={route.name} />
-      <main class="main" key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name}>
+      <main class={`main${route.name === 'summary' || route.name === 'person' ? ' main-wide' : ''}`} key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name}>
         {autoTracker && <TrackerAutoSync />}
         {screenFor(route)}
       </main>

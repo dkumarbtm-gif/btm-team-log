@@ -42,13 +42,13 @@ Open the website and click **Sign in with Microsoft** (the dark button under the
 the team" headline). The page goes to Microsoft: pick your BTM account (or sign in to it), and it
 brings you straight back, signed in. There's no separate password for this app.
 
-The first time someone opens the site in a browser, the intro video (the same one as the Dashboard's
-**Watch how it works**) opens in a pop-up over the sign-in page. The browser remembers that, so it doesn't
-open again; **Watch the intro**, under the sign-in button, opens it whenever you like. It is only a pop-up:
-close it (Close, Escape or a click outside) and focus goes back to the Sign in button, and the button works
-the whole time. A browser that blocks storage never gets the pop-up by itself. The pages that say "you
-can't get in" don't show it. The video is an unlisted YouTube video, so anyone who opens the public site can
-watch it.
+The sign-in page itself doesn't load any video. After someone signs in, the intro video (the same one as the
+Dashboard's **Watch how it works**) opens in a pop-up once for that person in that browser (remembered per
+email in the browser), for members, team leaders, Directors and admins alike. **Watch the intro**, in the side
+panel under the person's name, opens it again any time. It is only a pop-up over the page that is already
+there: close it with Close, Escape or a click outside and focus goes back to the page. A browser that blocks
+storage never gets it by itself (the link still works). The video is an unlisted YouTube video, so anyone who
+has its address can watch it.
 
 ## For admins
 
@@ -137,7 +137,10 @@ and only you can have tasks older than 7 days or up to 250 characters long.
 
 - **My summary:** your week at a glance: a profile card (with your team leader), four numbers (lines
   done this week, days logged out of 5, open now, overdue now) and a board of sticky notes: Done this
-  week, In progress, Waiting, Up next, Overdue and Projects this week. Switch weeks with the arrows.
+  week, In progress, Waiting, Up next, Overdue and Projects this week. The boxes are packed together, each
+  placed by its own height (two or three columns, following the board's width), so there are no empty areas
+  and Waiting, Up next and Overdue sit right under what's above. Done shows up to 24 notes, the others 12;
+  each project's note also shows its description and links. Switch weeks with the arrows.
   A **Week / Month** switch shows the same board for a whole month. **Open now** and **Overdue now**
   always show today's state. Below the board is your **History** by month: this month is open, and
   each finished month is folded into one line you click to open. Nothing is ever thrown away.
@@ -274,7 +277,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (309 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (318 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

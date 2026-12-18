@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { summarize } from '../../src/lib/summary';
 import { monthDays, weekDays } from '../../src/lib/dates';
@@ -7,7 +7,7 @@ import type { Item, Store } from '../../src/store/types';
 import { DIRECTOR, MEMBER, renderApp } from './helpers';
 import { OWNER } from '../../src/lib/access';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const tile = (name: string) => screen.getByRole('group', { name }).textContent ?? '';
 function expected(store: Store, owner: string, day: string, month = false) {
@@ -119,5 +119,91 @@ describe('the right-hand column', () => {
     renderApp(DIRECTOR, '#/person/member1%40btm-financial.com');
     const side = screen.getByRole('complementary', { name: 'About Meera Iyer' });
     expect(within(within(side).getByRole('region', { name: 'Projects' })).getByText('Growth Desk')).toBeTruthy();
+  });
+});
+
+describe('the board fills the space', () => {
+  const addDone = async (store: Store, n: number) => {
+    for (let i = 0; i < n; i++) await store.addItem({ text: `Done line ${i}`, status: 'done', project: null, date: '2026-12-18', target: null });
+  };
+
+  it('shows many more of Done’s notes than before, and "+ more" only past the limit', async () => {
+    const { store } = renderApp('member3@btm-financial.com', '#/summary');
+    await act(async () => { await addDone(store, 14); });
+    const done = screen.getByRole('region', { name: 'Done this week' });
+    expect(within(done).getAllByRole('listitem')).toHaveLength(14);
+    expect(within(done).queryByText(/^\+ \d+ more$/)).toBeNull();
+    await act(async () => { await addDone(store, 14); });
+    expect(within(done).getAllByRole('listitem')).toHaveLength(24);
+    expect(within(done).getByText('+ 4 more')).toBeTruthy();
+  });
+
+  it('shows up to 12 notes in the smaller sections', async () => {
+    const { store } = renderApp('member3@btm-financial.com', '#/summary');
+    await act(async () => {
+      for (let i = 0; i < 15; i++) await store.addItem({ text: `Working ${i}`, status: 'progress', project: null, date: '2026-12-18', target: null });
+    });
+    const box = screen.getByRole('region', { name: 'In progress' });
+    expect(within(box).getAllByRole('listitem')).toHaveLength(12);
+    expect(within(box).getByText('+ 3 more')).toBeTruthy();
+  });
+
+  it('puts the four numbers on a row of their own, and the six sections together in one packed grid under them', () => {
+    renderApp(MEMBER, '#/summary');
+    const grid = document.querySelector('.board-grid')!;
+    expect(grid).toBeTruthy();
+    const numbers = screen.getByRole('region', { name: 'This week' });
+    expect(grid.contains(numbers)).toBe(false);
+    expect(numbers.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const name of ['Done this week', 'In progress', 'Waiting', 'Up next', 'Overdue', 'Projects this week']) {
+      expect(grid.contains(screen.getByRole('region', { name })), name).toBe(true);
+    }
+  });
+
+  it('places each box by its measured height, so the grid can pack them with no gaps', () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const h = this.classList.contains('board-box') ? 100 : 0;
+      return { height: h, width: 0, top: 0, left: 0, right: 0, bottom: h, x: 0, y: 0, toJSON() {} } as DOMRect;
+    });
+    renderApp('member3@btm-financial.com', '#/summary');
+    const slots = [...document.querySelectorAll<HTMLElement>('.board-slot')];
+    expect(slots).toHaveLength(6);
+    for (const slot of slots) expect(slot.style.gridRowEnd).toBe('span 14'); // (100 + the 12px gap) / 8px rows, rounded up
+  });
+});
+
+describe('the project notes', () => {
+  it('show the project’s description and links, and stay plain without them', async () => {
+    const { store } = renderApp('member3@btm-financial.com', '#/summary');
+    await act(async () => {
+      const rich = await store.addProject('Bank leads app');
+      await store.updateProject(rich, { description: 'Sales app for bank leads', links: [{ label: 'Live site', url: 'https://leads.example.com' }] });
+      const plain = await store.addProject('Plain project');
+      await store.addItem({ text: 'Fix the form', status: 'done', project: rich, date: '2026-12-18', target: null });
+      await store.addItem({ text: 'Tidy notes', status: 'done', project: plain, date: '2026-12-18', target: null });
+    });
+    const notes = within(screen.getByRole('region', { name: 'Projects this week' })).getAllByRole('listitem');
+    const rich = notes.find((n) => /Bank leads app/.test(n.textContent ?? ''))!;
+    expect(within(rich).getByText('Sales app for bank leads').className).toContain('sticky-desc');
+    const link = within(rich).getByRole('link', { name: 'Live site' });
+    expect(link.getAttribute('href')).toBe('https://leads.example.com');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+    const plain = notes.find((n) => /Plain project/.test(n.textContent ?? ''))!;
+    expect(plain.querySelector('.sticky-desc')).toBeNull();
+    expect(within(plain).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('wide screens', () => {
+  it('gives the summary (yours and anyone’s) a wider page than the other pages, so the board and the side column fill a wide screen', () => {
+    renderApp(MEMBER, '#/summary');
+    expect(document.querySelector('main')!.classList.contains('main-wide')).toBe(true);
+    cleanup();
+    renderApp(DIRECTOR, '#/person/member1%40btm-financial.com');
+    expect(document.querySelector('main')!.classList.contains('main-wide')).toBe(true);
+    cleanup();
+    renderApp(MEMBER, '#/today');
+    expect(document.querySelector('main')!.classList.contains('main-wide')).toBe(false);
   });
 });

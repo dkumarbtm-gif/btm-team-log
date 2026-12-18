@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The Dashboard: everyone (or a leader's team) at a glance, today and this week.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { OWNER } from '../../src/lib/access';
-import { INTRO_VIDEO_ID, introVideo, introVideoUrls } from '../../src/lib/intro-video';
+import { INTRO_VIDEO_ID, introSeenKey, introVideo, introVideoUrls } from '../../src/lib/intro-video';
 import { DIRECTOR, MEMBER, renderApp } from './helpers';
 
 // The button tests don't depend on which video is configured.
@@ -12,6 +12,8 @@ vi.mock('../../src/lib/intro-video', async (orig) => {
   return { ...real, introVideo: () => real.introVideoUrls('abc123XYZ_-') };
 });
 
+// The intro video opens by itself the first time someone signs in; these tests are about the Dashboard, so they've seen it.
+beforeEach(() => { for (const e of ['director@btm-financial.com', 'admin@btm-financial.com', OWNER, 'member1@btm-financial.com', 'member2@btm-financial.com']) localStorage.setItem(introSeenKey(e), '1'); });
 afterEach(cleanup);
 const KARAN = 'member2@btm-financial.com';
 const ADMIN = 'admin@btm-financial.com';

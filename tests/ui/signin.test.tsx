@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/preact';
+import { act, cleanup, screen } from '@testing-library/preact';
 import { render } from '@testing-library/preact';
-import { INTRO_SEEN_KEY, introVideo } from '../../src/lib/intro-video';
+import { introSeenKey } from '../../src/lib/intro-video';
 import { NotSetUp } from '../../src/ui/Gate';
 import { MEMBER, renderApp } from './helpers';
 
@@ -41,68 +41,15 @@ describe('the sign-in page', () => {
   });
 });
 
-describe('the intro video on the sign-in page', () => {
-  const signedOut = () => {
-    const view = renderApp(MEMBER);
-    act(() => { void view.store.signOut(); });
-    return view;
-  };
-  const dialog = () => screen.queryByRole('dialog', { name: 'How BTM Team Log works' });
-  const signInButton = () => screen.getByRole('button', { name: 'Sign in with Microsoft' }) as HTMLButtonElement;
-
-  it('opens by itself on the first visit in this browser, and remembers it', () => {
-    signedOut();
-    const d = dialog()!;
-    expect(d).toBeTruthy();
-    expect((within(d).getByTitle('BTM Team Log: how it works') as HTMLIFrameElement).getAttribute('src')).toBe(introVideo()!.embedUrl);
-    expect(localStorage.getItem(INTRO_SEEN_KEY)).toBe('1');
-  });
-
-  it('does not open again on later visits, but "Watch the intro" opens it', () => {
-    localStorage.setItem(INTRO_SEEN_KEY, '1');
-    signedOut();
-    expect(dialog()).toBeNull();
-    const link = screen.getByRole('button', { name: /Watch the intro/ });
-    link.focus();
-    fireEvent.click(link);
-    expect(dialog()).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(dialog()).toBeNull();
-    expect(document.activeElement).toBe(link); // focus goes back to where it was
-  });
-
-  it('closes with Close and by clicking outside, and then focus lands on the Sign in button', () => {
-    signedOut();
-    fireEvent.click(within(dialog()!).getByRole('button', { name: 'Close' }));
-    expect(dialog()).toBeNull();
-    expect(document.querySelector('iframe')).toBeNull(); // the player is removed, so the sound stops
-    expect(document.activeElement).toBe(signInButton());
-    fireEvent.click(screen.getByRole('button', { name: /Watch the intro/ }));
-    fireEvent.click(document.querySelector('.dialog-backdrop')!);
-    expect(dialog()).toBeNull();
-  });
-
-  it('never gets in the way of signing in: the button is live and works while the intro is open', async () => {
-    signedOut();
-    expect(dialog()).toBeTruthy();
-    expect(signInButton().disabled).toBe(false);
-    fireEvent.click(signInButton());
-    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeTruthy();
-  });
-
-  it('is not opened, and nothing breaks, when the browser blocks storage', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked'); });
-    signedOut();
-    expect(dialog()).toBeNull();
-    expect(signInButton().disabled).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: /Watch the intro/ }));
-    expect(dialog()).toBeTruthy();
-  });
-
-  it('is left off the "can’t get in" pages', () => {
-    renderApp('off@btm-financial.com');
-    expect(dialog()).toBeNull();
+describe('the sign-in page and the intro video', () => {
+  it('does not show, load or even remember the video: it comes after signing in', () => {
+    localStorage.setItem(introSeenKey(MEMBER), '1'); // so the signed-in page doesn't open it on the way
+    const { store } = renderApp(MEMBER);
+    act(() => { void store.signOut(); });
+    expect(screen.getByRole('button', { name: 'Sign in with Microsoft' })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: /Watch the intro/ })).toBeNull();
+    expect(document.querySelector('iframe')).toBeNull(); // so the sign-in page never contacts YouTube
+    expect(localStorage.length).toBe(1); // nothing written by the sign-in page itself
   });
 });

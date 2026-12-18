@@ -23,17 +23,18 @@ export function introVideo(): IntroVideo | null {
   return INTRO_VIDEO_ID ? introVideoUrls(INTRO_VIDEO_ID) : null;
 }
 
-/** The browser remembers (here) that the sign-in page has already shown the intro by itself. */
-export const INTRO_SEEN_KEY = 'btm-team-log-intro-seen';
+/** Where this browser remembers that the intro has already opened by itself for a person (their email, lower case). */
+export const introSeenKey = (email: string) => `btm-team-log-intro-seen:${email.trim().toLowerCase()}`;
 
 /**
- * True exactly once per browser: the first time the sign-in page asks. It reads and writes the flag in one go,
- * so a browser that blocks storage (and so can't remember) never gets the intro pushed on it at every visit.
+ * True exactly once per person per browser: the first time they sign in here. It reads and writes the flag in
+ * one go, so a browser that blocks storage (and so can't remember) never gets the intro pushed on it at every visit.
  */
-export function firstIntroVisit(): boolean {
+export function firstIntroVisitFor(email: string): boolean {
   try {
-    if (localStorage.getItem(INTRO_SEEN_KEY) !== null) return false;
-    localStorage.setItem(INTRO_SEEN_KEY, '1');
+    const key = introSeenKey(email);
+    if (localStorage.getItem(key) !== null) return false;
+    localStorage.setItem(key, '1');
     return true;
   } catch {
     return false;

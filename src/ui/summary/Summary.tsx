@@ -1,5 +1,6 @@
-import { ProjectAbout } from '../parts/ProjectLinks';
-import { useState } from 'preact/hooks';
+import { ProjectAbout, ProjectLinks } from '../parts/ProjectLinks';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { OWNER } from '../../lib/access';
 import { addMonths, daysBetween, formatDay, formatMonth, monthDays, monthStart, weekDays } from '../../lib/dates';
 import { summarize, type Summary as Sum } from '../../lib/summary';
@@ -10,7 +11,11 @@ import { Avatar } from '../parts/Avatar';
 import { LoadingCard } from '../parts/LoadingCard';
 import { StickyNote, type NoteColour } from './StickyNote';
 
-const MAX_NOTES = 8;
+const DONE_MAX = 24; // Done is the wide box: it has room for plenty
+const MAX_NOTES = 12;
+/** Must match `.board-grid` in styles.css: the height of one grid row, and the gap between boxes. */
+const ROW = 8;
+const GAP = 12;
 
 /** A person's week as a board of sticky notes (pin 1085367578982845504). */
 export function Summary({ email }: { email: string }) {
@@ -56,22 +61,35 @@ export function Summary({ email }: { email: string }) {
       <div class="summary-layout">
       <div class="board">
         <Numbers s={s} word={word} />
-        <NoteSection wide title={`Done ${word}`} empty="Nothing done" colour="done" items={s.done} projects={projects} meta={(i) => i.doneDate ? formatDay(i.doneDate) : ''} />
-        <NoteSection title="In progress" empty="Nothing in progress" colour="progress" items={s.progress} projects={projects} meta={(i) => `Open ${plural(daysBetween(i.date, today), 'day')}`} />
-        <NoteSection title="Waiting" empty="Nothing waiting" colour="waiting" items={s.waiting} projects={projects} meta={(i) => i.target ? `Due ${formatDay(i.target)}` : ''} />
-        <NoteSection title="Up next" empty="Nothing planned" colour="planned" items={s.upNext} projects={projects} meta={(i) => i.target ? `Due ${formatDay(i.target)}` : 'No date'} />
-        <NoteSection title="Overdue" empty="Nothing overdue" colour="overdue" items={s.overdue} projects={projects} meta={(i) => `${plural(daysBetween(i.target!, today), 'day')} late`} />
-        <section class="board-box board-wide" aria-label={`Projects ${word}`}>
-          <h2 class="board-title">Projects {word}</h2>
-          {s.projects.length === 0 ? <p class="board-empty">No lines {word}</p> : (
-            <ul class="stickies">
-              {s.projects.map((p) => {
-                const name = projectLabel(projects, p.project) ?? 'No project';
-                return <StickyNote key={p.project ?? '-'} colour="project" title={name}><strong class="sticky-count">{p.count}</strong>{name}</StickyNote>;
-              })}
-            </ul>
-          )}
-        </section>
+        <PackedGrid>
+          <NoteSection wide max={DONE_MAX} title={`Done ${word}`} empty="Nothing done" colour="done" items={s.done} projects={projects} meta={(i) => i.doneDate ? formatDay(i.doneDate) : ''} />
+          <NoteSection title="In progress" empty="Nothing in progress" colour="progress" items={s.progress} projects={projects} meta={(i) => `Open ${plural(daysBetween(i.date, today), 'day')}`} />
+          <NoteSection title="Waiting" empty="Nothing waiting" colour="waiting" items={s.waiting} projects={projects} meta={(i) => i.target ? `Due ${formatDay(i.target)}` : ''} />
+          <NoteSection title="Up next" empty="Nothing planned" colour="planned" items={s.upNext} projects={projects} meta={(i) => i.target ? `Due ${formatDay(i.target)}` : 'No date'} />
+          <NoteSection title="Overdue" empty="Nothing overdue" colour="overdue" items={s.overdue} projects={projects} meta={(i) => `${plural(daysBetween(i.target!, today), 'day')} late`} />
+          <Slot wide>
+            <section class="board-box" aria-label={`Projects ${word}`}>
+              <h2 class="board-title">Projects {word}</h2>
+              {s.projects.length === 0 ? <p class="board-empty">No lines {word}</p> : (
+                <ul class="stickies">
+                  {s.projects.map((p) => {
+                    const project = projects.find((x) => x.id === p.project);
+                    const name = projectLabel(projects, p.project) ?? 'No project';
+                    return (
+                      <StickyNote key={p.project ?? '-'} colour="project" title={project?.description ? `${name}: ${project.description}` : name}
+                        extra={project && (project.description || project.links.length > 0) ? <>
+                          {project.description && <span class="sticky-desc">{project.description}</span>}
+                          <ProjectLinks links={project.links} />
+                        </> : undefined}>
+                        <strong class="sticky-count">{p.count}</strong>{name}
+                      </StickyNote>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          </Slot>
+        </PackedGrid>
       </div>
       <aside class="summary-side" aria-label={`About ${person.name}`}>
         <ProfileCard person={person} leads={leads} />
@@ -143,22 +161,52 @@ function Numbers({ s, word }: { s: Sum; word: string }) {
   );
 }
 
-function NoteSection({ title, empty, colour, items, projects, meta, wide = false }: {
-  title: string; empty: string; colour: NoteColour; items: Item[]; projects: Project[]; meta: (i: Item) => string; wide?: boolean;
+/**
+ * The boxes of the board, packed together: each box is placed by its own height (`grid-row-end: span n` on its
+ * slot, measured here), and the grid fills the first free space with the next box ("dense"). So a short box
+ * never leaves a hole beside a tall one, and Waiting, Up next and Overdue sit right under whatever is above.
+ */
+function PackedGrid({ children }: { children: ComponentChildren }) {
+  const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const fit = () => {
+      const slots = [...el.querySelectorAll<HTMLElement>(':scope > .board-slot')];
+      const heights = slots.map((slot) => slot.firstElementChild?.getBoundingClientRect().height ?? 0); // read first,
+      slots.forEach((slot, i) => { slot.style.gridRowEnd = `span ${Math.max(1, Math.ceil((heights[i] + GAP) / ROW))}`; }); // then write
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(fit); // a box changes height when notes come or go, or the width changes how they wrap
+    el.querySelectorAll<HTMLElement>(':scope > .board-slot > *').forEach((box) => watch.observe(box));
+    return () => watch.disconnect();
+  });
+  return <div class="board-grid" ref={grid}>{children}</div>;
+}
+
+function Slot({ wide = false, children }: { wide?: boolean; children: ComponentChildren }) {
+  return <div class={`board-slot${wide ? ' board-slot-wide' : ''}`}>{children}</div>;
+}
+
+function NoteSection({ title, empty, colour, items, projects, meta, wide = false, max = MAX_NOTES }: {
+  title: string; empty: string; colour: NoteColour; items: Item[]; projects: Project[]; meta: (i: Item) => string; wide?: boolean; max?: number;
 }) {
-  const shown = items.slice(0, MAX_NOTES);
+  const shown = items.slice(0, max);
   return (
-    <section class={`board-box${wide ? ' board-wide' : ''}`} aria-label={title}>
-      <h2 class="board-title">{title}{items.length > 0 && <span class="count" aria-hidden="true">{items.length}</span>}</h2>
-      {items.length === 0 ? <p class="board-empty">{empty}</p> : (
-        <ul class="stickies">
-          {shown.map((i) => {
-            const project = projectLabel(projects, i.project);
-            return <StickyNote key={i.id} colour={colour} title={i.text} meta={[project, meta(i)].filter(Boolean).join(' · ')}>{i.text}</StickyNote>;
-          })}
-          {items.length > MAX_NOTES && <span class="sticky-more">+ {items.length - MAX_NOTES} more</span>}
-        </ul>
-      )}
-    </section>
+    <Slot wide={wide}>
+      <section class="board-box" aria-label={title}>
+        <h2 class="board-title">{title}{items.length > 0 && <span class="count" aria-hidden="true">{items.length}</span>}</h2>
+        {items.length === 0 ? <p class="board-empty">{empty}</p> : (
+          <ul class="stickies">
+            {shown.map((i) => {
+              const project = projectLabel(projects, i.project);
+              return <StickyNote key={i.id} colour={colour} title={i.text} meta={[project, meta(i)].filter(Boolean).join(' · ')}>{i.text}</StickyNote>;
+            })}
+            {items.length > max && <span class="sticky-more">+ {items.length - max} more</span>}
+          </ul>
+        )}
+      </section>
+    </Slot>
   );
 }

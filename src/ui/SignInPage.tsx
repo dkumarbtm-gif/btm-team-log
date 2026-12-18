@@ -1,7 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
-import { firstIntroVisit, introVideo } from '../lib/intro-video';
-import { VideoDialog } from './parts/VideoDialog';
 
 const base = import.meta.env.BASE_URL;
 
@@ -11,12 +8,6 @@ const base = import.meta.env.BASE_URL;
  * Only the system is taken: the words, logo and pictures are BTM's own.
  */
 export function SignInPage({ message, children }: { message?: string; children?: ComponentChildren }) {
-  // The intro video: it opens by itself the first time someone visits from this browser, and "Watch the intro"
-  // opens it again. It is only a pop-up over the page: the sign-in button never waits for it. The "can't get in"
-  // pages (those with a message) don't offer it.
-  const video = message === undefined ? introVideo() : null;
-  const [open, setOpen] = useState<'auto' | 'link' | null>(() => (video && firstIntroVisit() ? 'auto' : null));
-  const link = useRef<HTMLButtonElement>(null);
   return (
     <div class="signin">
       <div class="signin-frame">
@@ -58,15 +49,8 @@ export function SignInPage({ message, children }: { message?: string; children?:
         <Sparkle class="sparkle s4" fill="#93c5fd" />
 
         <p class="signin-lead">{message ?? 'Write a line about what you’re working on for BTM, and see where the team is, every day.'}</p>
-        <div class="signin-actions">
-          {children}
-          {video && <button class="link-btn signin-intro" type="button" ref={link} onClick={() => setOpen('link')}><span aria-hidden="true">▶ </span>Watch the intro</button>}
-        </div>
+        <div class="signin-actions">{children}</div>
       </div>
-      {open && video && (
-        <VideoDialog video={video} onClose={() => setOpen(null)}
-          returnFocusTo={() => (open === 'link' ? link.current : document.querySelector<HTMLElement>('.signin-cta'))} />
-      )}
     </div>
   );
 }
