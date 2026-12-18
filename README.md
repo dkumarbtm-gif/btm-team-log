@@ -143,7 +143,7 @@ and only you can have tasks older than 7 days or up to 250 characters long.
   the team, logged today, not logged yet, with overdue work), department chips to narrow it down, and a
   card per person with their department, today's state, what they've done today and this week's days
   logged. Click a card to open the person. Directors, admins and the owner also get a **Watch how it
-  works** button here: it opens the 90-second intro video (an unlisted YouTube video, with captions on)
+  works** button here: it opens the intro video (about 80 seconds; an unlisted YouTube video, with captions on)
   in a pop-up. Team leaders and members don't see it.
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
@@ -266,7 +266,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (302 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (303 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

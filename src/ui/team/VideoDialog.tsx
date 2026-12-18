@@ -24,7 +24,7 @@ export function VideoDialog({ video, onClose }: { video: IntroVideo; onClose: ()
             allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin" />
         </div>
-        <p class="small muted" style={{ margin: 0 }}>About 90 seconds, with captions. <a href={video.watchUrl} target="_blank" rel="noopener noreferrer">Open on YouTube</a></p>
+        <p class="small muted" style={{ margin: 0 }}>About 80 seconds, with captions. <a href={video.watchUrl} target="_blank" rel="noopener noreferrer">Open on YouTube</a></p>
       </div>
     </div>
   );

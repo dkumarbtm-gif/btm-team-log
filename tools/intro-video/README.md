@@ -1,6 +1,6 @@
 # Intro video ("Watch how it works")
 
-Not part of the website. It makes the 90-second video that Directors, admins and the owner open from the
+Not part of the website. It makes the roughly 80-second video that Directors, admins and the owner open from the
 Dashboard. The video itself lives on YouTube (unlisted); the app only knows its id (`src/lib/intro-video.ts`).
 
 How it is made, in order:

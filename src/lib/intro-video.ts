@@ -2,7 +2,7 @@
  * The intro video for Directors: an unlisted YouTube video, shown in a pop-up on the Dashboard.
  * Set INTRO_VIDEO_ID to the video's id (the part after v= in its address). While it is empty, no button shows.
  */
-export const INTRO_VIDEO_ID = '';
+export const INTRO_VIDEO_ID = 'HGLI1aeHd1w';
 
 const ID = /^[A-Za-z0-9_-]{6,20}$/;
 

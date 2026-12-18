@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/preact';
 import { OWNER } from '../../src/lib/access';
-import { introVideo, introVideoUrls } from '../../src/lib/intro-video';
+import { INTRO_VIDEO_ID, introVideo, introVideoUrls } from '../../src/lib/intro-video';
 import { DIRECTOR, MEMBER, renderApp } from './helpers';
 
 // The button tests don't depend on which video is configured.
@@ -105,6 +105,12 @@ describe('Watch how it works (the intro video)', () => {
 });
 
 describe('the video address', () => {
+  it('has the real video set (an unlisted YouTube video), so the button shows', async () => {
+    const real = await vi.importActual<typeof import('../../src/lib/intro-video')>('../../src/lib/intro-video');
+    expect(INTRO_VIDEO_ID).toBe('HGLI1aeHd1w');
+    expect(real.introVideo()?.embedUrl).toContain('/embed/HGLI1aeHd1w');
+  });
+
   it('embeds YouTube through the no-cookie host with captions on, and links to the plain watch page', () => {
     const v = introVideoUrls('abc123XYZ_-');
     const e = new URL(v.embedUrl);
