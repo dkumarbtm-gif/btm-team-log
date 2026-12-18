@@ -42,6 +42,14 @@ Open the website and click **Sign in with Microsoft** (the dark button under the
 the team" headline). The page goes to Microsoft: pick your BTM account (or sign in to it), and it
 brings you straight back, signed in. There's no separate password for this app.
 
+The first time someone opens the site in a browser, the intro video (the same one as the Dashboard's
+**Watch how it works**) opens in a pop-up over the sign-in page. The browser remembers that, so it doesn't
+open again; **Watch the intro**, under the sign-in button, opens it whenever you like. It is only a pop-up:
+close it (Close, Escape or a click outside) and focus goes back to the Sign in button, and the button works
+the whole time. A browser that blocks storage never gets the pop-up by itself. The pages that say "you
+can't get in" don't show it. The video is an unlisted YouTube video, so anyone who opens the public site can
+watch it.
+
 ## For admins
 
 - **Add someone:** People → their name, their BTM email (the address they sign in to Microsoft with),
@@ -266,7 +274,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (303 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (309 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

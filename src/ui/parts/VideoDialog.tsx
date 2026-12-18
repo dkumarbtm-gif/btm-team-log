@@ -1,9 +1,20 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { IntroVideo } from '../../lib/intro-video';
 
-/** The intro video in a pop-up, with captions on. Closing it removes the player, so the sound stops. */
-export function VideoDialog({ video, onClose }: { video: IntroVideo; onClose: () => void }) {
+/**
+ * The intro video in a pop-up, with captions on. Closing it removes the player, so the sound stops, and puts
+ * focus back where it was (or on `returnFocusTo`, for a pop-up that opened by itself).
+ */
+export function VideoDialog({ video, onClose, returnFocusTo }: { video: IntroVideo; onClose: () => void; returnFocusTo?: () => HTMLElement | null }) {
   const box = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(document.activeElement);
+  const back = useRef(returnFocusTo);
+  back.current = returnFocusTo;
+
+  useEffect(() => () => {
+    const target = back.current?.() ?? (opener.current instanceof HTMLElement && opener.current !== document.body ? opener.current : null);
+    target?.focus();
+  }, []);
 
   useEffect(() => {
     box.current?.focus();

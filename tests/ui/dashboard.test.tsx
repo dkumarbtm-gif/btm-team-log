@@ -82,10 +82,12 @@ describe('Watch how it works (the intro video)', () => {
 
   it('closes with the Close button, with Escape, and by clicking outside, and the video stops', () => {
     renderApp(DIRECTOR, '#/dashboard');
+    button()!.focus();
     fireEvent.click(button()!);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.querySelector('iframe')).toBeNull(); // removed, so the sound stops
+    expect(document.activeElement).toBe(button()); // focus goes back to the button
     fireEvent.click(button()!);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { formatDay, weekDays } from '../../lib/dates';
 import { isOverdue, linesForDay } from '../../lib/items';
 import { summarize } from '../../lib/summary';
@@ -9,7 +9,7 @@ import { Avatar } from '../parts/Avatar';
 import { LoadingCard } from '../parts/LoadingCard';
 import { href } from '../route';
 import { byName } from './TeamToday';
-import { VideoDialog } from './VideoDialog';
+import { VideoDialog } from '../parts/VideoDialog';
 
 const ALL = '*';
 const NONE = '';
@@ -32,6 +32,7 @@ export function Dashboard() {
   const open = useWatch<Item[] | null>((cb) => store.watchOpen({}, cb), [store, teamKey], null);
   const [dept, setDept] = useState(ALL);
   const [watching, setWatching] = useState(false);
+  const watchButton = useRef<HTMLButtonElement>(null);
   // The intro video is for Directors, admins and the owner; team leaders and members don't get the button.
   const video = access.seesAll ? introVideo() : null;
   const head = (
@@ -41,9 +42,9 @@ export function Dashboard() {
           <h1 class="page-title">Dashboard</h1>
           <p class="page-sub">{access.seesAll ? 'Everyone' : 'Your team'} · {formatDay(today)} · India time</p>
         </div>
-        {video && <button class="btn btn-primary" type="button" onClick={() => setWatching(true)}><span aria-hidden="true">▶ </span>Watch how it works</button>}
+        {video && <button class="btn btn-primary" type="button" ref={watchButton} onClick={() => setWatching(true)}><span aria-hidden="true">▶ </span>Watch how it works</button>}
       </div>
-      {watching && video && <VideoDialog video={video} onClose={() => setWatching(false)} />}
+      {watching && video && <VideoDialog video={video} onClose={() => setWatching(false)} returnFocusTo={() => watchButton.current} />}
     </>
   );
   if (!people || !week || !open) return <>{head}<LoadingCard /></>;
