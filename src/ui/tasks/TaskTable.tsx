@@ -32,7 +32,7 @@ export function TaskTable({ title, counts, rows, today, onOpen }: {
                 onOpen(t);
               }}>
                 <td class="task-row-number">{i + 1}</td>
-                <td class="task-cell">
+                <td>
                   <button class="task-name" type="button">{t.text}</button>
                   {t.task.latestUpdate && <p class="task-update">{t.task.latestUpdate}</p>}
                 </td>
@@ -45,7 +45,7 @@ export function TaskTable({ title, counts, rows, today, onOpen }: {
                   {t.status === 'done' && t.doneDate && <p class="task-sub">{shortDay(t.doneDate, today)}</p>}
                 </td>
                 <td class="task-held"><Holding task={t} today={today} /></td>
-                <td class="task-approval"><Approval task={t} today={today} /></td>
+                <td><Approval task={t} today={today} /></td>
               </tr>
             ))}
           </tbody>
@@ -63,7 +63,7 @@ function Eta({ task: t, today }: { task: Task; today: string }) {
   const now = t.target ? shortDay(t.target, today) : 'none';
   return (
     <>
-      <span class="nowrap">{originalEta ? `${shortDay(originalEta, today)} → ${now}` : now}</span>
+      <span>{originalEta ? `${shortDay(originalEta, today)} → ${now}` : now}</span>
       {isOverdue(t, today) && <p class="task-late">{plural(daysBetween(t.target!, today), 'day')} late</p>}
       {t.target === today && t.status !== 'done' && <p class="task-sub">Due today</p>}
       {originalEta && etaReason && <p class="task-sub">{etaReason}</p>}

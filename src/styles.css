@@ -169,7 +169,7 @@ button, input, select { font: inherit; color: inherit; }
 .pill .avatar { width: 26px; height: 26px; font-size: 11px; }
 
 /* ---------- Week grid (pin 2) ---------- */
-.grid-wrap { overflow-x: auto; }
+.grid-wrap { overflow-x: auto; position: relative; } /* relative: keeps hidden labels inside the scrolling box */
 .week-grid { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .week-grid th, .week-grid td { padding: 8px; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
 .week-grid thead th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--head); border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -506,8 +506,15 @@ button, input, select { font: inherit; color: inherit; }
 .task-band { background: var(--cream); border-bottom: 1px solid var(--cream-line); color: var(--leaf-ink); padding: 14px var(--s4); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s3); }
 .task-band h2 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
 .task-band p { margin: 0; font-size: 13px; color: var(--leaf-muted); }
-.table-tasks { min-width: 1120px; }
-.table-tasks th { background: var(--card); }
+.table-tasks { min-width: 980px; table-layout: fixed; } /* the same column widths in every department */
+.table-tasks th { background: var(--card); white-space: normal; vertical-align: bottom; }
+.table-tasks th:nth-child(1) { width: 3.5%; padding-right: 0; }
+.table-tasks th:nth-child(2) { width: 22%; }
+.table-tasks th:nth-child(3) { width: 9.5%; }
+.table-tasks th:nth-child(4), .table-tasks th:nth-child(5) { width: 9%; }
+.table-tasks th:nth-child(6) { width: 12%; }
+.table-tasks th:nth-child(7) { width: 10.5%; }
+.table-tasks th:nth-child(8) { width: 14.5%; }
 .table-tasks td { vertical-align: top; font-size: 13px; overflow-wrap: anywhere; }
 .table-tasks td p { margin: 0; }
 .table-tasks tbody tr { cursor: pointer; --row: var(--card); }
@@ -517,15 +524,12 @@ button, input, select { font: inherit; color: inherit; }
 .table-tasks tbody tr[data-state='done'] { --row: #f1faf4; --bar: var(--done); }
 .table-tasks tbody tr td:first-child { box-shadow: inset 3px 0 0 var(--bar, transparent); }
 .table-tasks tbody tr:hover .task-name { text-decoration: underline; }
-.task-row-number { width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.task-cell { min-width: 220px; max-width: 340px; }
+td.task-row-number { padding-right: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 .task-name { border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .task-update { margin-top: 3px !important; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .task-sub { color: var(--muted); font-size: 12px; margin-top: 2px !important; }
 .task-late { color: #b91c1c; font-size: 12px; font-weight: 700; margin-top: 2px !important; }
-.task-held { min-width: 200px; max-width: 280px; }
 .task-held p + p { margin-top: 3px; }
-.task-approval { max-width: 180px; }
 .priority { display: inline-block; font-size: 12px; font-weight: 600; border: 1px solid transparent; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 .priority-p1 { background: #fee2e2; border-color: #fecaca; color: #991b1b; }
 .priority-p2 { background: #fef3c7; border-color: #fde68a; color: #854d0e; }
@@ -541,6 +545,7 @@ button, input, select { font: inherit; color: inherit; }
 .task-form textarea { resize: vertical; font: inherit; font-weight: 400; }
 .task-wide { grid-column: 1 / -1; }
 .task-fact { font-size: 14px; font-weight: 400; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-fact.muted { color: var(--muted); }
 .task-holding { border: 1px solid var(--cream-line); background: #fbf9f0; border-radius: var(--radius); padding: var(--s3) var(--s4) var(--s4); margin: var(--s1) 0 0; min-width: 0; }
 .task-holding legend { font-size: 13px; font-weight: 700; color: var(--leaf-ink); padding: 0 6px; margin-left: -6px; }
 .task-approval-toggle { font-size: 13px; font-weight: 600; color: var(--ink-2); align-self: center; padding: 6px 0; }

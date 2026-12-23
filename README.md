@@ -26,12 +26,14 @@ The database itself enforces this (the rules in `supabase/migrations/`), not jus
 
 ## Roles
 
-Everyone is a **member**. **Admin** and **Director** are extras on top, and one person can be both.
+Everyone is a **member**. **Admin**, **Director** and **Project Manager** are extras on top, and one person can
+be more than one of them.
 
 | Role | Can do |
 |---|---|
 | Member | Write, change and delete their own lines, with their own projects and details. See only their own log. Update the status of tasks given to them, and comment on their own lines. |
 | Team leader | Everything a member can, plus see their own team's logs and summaries (a **My team** section: Dashboard, Team today, Team week, Overdue, and each team member's page). Assign their team tasks, comment on their team's lines, and change or withdraw an open task given to someone on their team. Anyone chosen as someone's team leader is one. |
+| Project Manager | Everything a member can, plus give and manage the tasks of everyone in the departments an admin chose for them, on the **Task overview**: priority, ETA, owner, status and blockers. Sees those people's **assigned tasks only**, never their daily log, projects or pages. |
 | Director | Everything a member can, plus see everyone's log (Dashboard, Team today, Team week, Overdue, each person's page) and read every comment. Comments only on their own lines, and doesn't assign tasks. |
 | Admin | Everything a Director can, plus assign tasks to anyone, comment on anyone's line, change or withdraw open tasks, add people (with their department and team leader), send invites, switch people off, and make people admin or Director. Can't change anyone's own lines. |
 | Owner | dkumar@btm-financial.com. Always an admin, and can't be switched off, demoted or removed. |
@@ -43,8 +45,8 @@ the team" headline). The page goes to Microsoft: pick your BTM account (or sign 
 brings you straight back, signed in. There's no separate password for this app.
 
 What you see first depends on who you are. Directors, admins and the owner (everyone who sees everyone) land
-on the **Dashboard**, their side menu starts with the Team group (Dashboard, Team today, Team week, Overdue)
-above Me, and every summary opens on the **Month**, with the switch reading **Month · Week**. Team leaders and
+on the **Dashboard**, their side menu starts with the Team group (Dashboard, Task overview, Team today, Team week,
+Overdue) above Me, and every summary opens on the **Month**, with the switch reading **Month · Week**. Team leaders and
 members land on **My day**, keep the menu as it is (Me, then My team for leaders) and see the **Week** first.
 A page named in the address is always opened as asked.
 
@@ -80,6 +82,10 @@ has its address can watch it.
 - **Set someone's team leader:** pick a name in their **Team leader** box on People (each person has one
   leader, or none). Only people who are switched on and have signed in at least once can be picked.
   The leader then sees that person's log and summary, read-only, under **My team**.
+- **Make someone a Project Manager:** pick a department in their **Project Manager of** box on People, and
+  add more if they run several. The **×** on a department takes it away. The same first sign-in rule as
+  Admin and Director applies. A department marked "(nobody in it)" has no one in it any more: people belong
+  to a department through the **Department** box on their own row.
 - **Switch someone off:** untick **On**. They can no longer get in, and their history stays visible to
   Directors, admins and their team leader, marked "Off". Tick it again to switch them back on.
 - **Remove someone:** only for people added by mistake who have never logged anything (**Remove**
@@ -106,17 +112,42 @@ has its address can watch it.
 - **Open lines carry over:** anything not done stays on your **Open** or **Up next** list each day,
   showing how many days it's been open, until you mark it done or delete it.
 
+### Task overview
+
+One table per department with every assigned task you may see: **Row, Task, Priority, Assigned To, Assigned
+By, ETA, Status, Blocker / Dependency, Waiting for Approval By**. Admins and Directors see every department,
+Project Managers their departments, team leaders their team, and everyone sees the tasks given to them.
+Completed tasks stay for 30 days.
+
+- **Colours:** red is overdue, orange is blocked or waiting for approval, green is completed. The words are
+  always there too ("5 days late", what it needs, who must approve). Overdue tasks come first, then blocked
+  ones, then by priority and ETA, with completed ones last.
+- **Blocked** means it isn't completed and has a blocker, a task it depends on that isn't completed, another
+  deliverable it depends on, or someone it's waiting on. A linked task stops counting by itself once that
+  task is completed; the rest you clear when they're sorted out.
+- **Show:** All, Overdue, Blocked, Waiting for approval or Completed, and one department at a time.
+- **Add task** (admins, Project Managers and team leaders): the task, one person, **P1 Critical, P2 High or
+  P3 Normal**, an ETA and a status. It goes into that person's day and Inbox like any assigned task.
+- **Click a task** for everything about it, its comments and its **History**: every change of priority, ETA,
+  owner, status, blocker, dependency or approval, with who made it and when. The history can't be edited.
+- **Changing an ETA** needs a reason. The table then shows both dates ("30 Nov → 31 Dec") and the reason.
+- **The person who has the task** updates its status, latest update, blockers, dependencies and approvals.
+  Its words, priority, ETA and owner belong to whoever manages it.
+- **Status words:** the overview says Not Started, In Progress, On Hold and Completed. On My day the same
+  four are Planned, In progress, Waiting and Done.
+
 ### Assigned tasks, comments and the Inbox
 
 - **Assign a task:** on someone's page, admins and that person's team leader see **Assign a task**: one
-  line, a project and a due date if you like. It goes into their day as **Planned**, marked "From" you,
+  line, a priority, a project and a due date if you like (or use **Add task** on the Task overview). It goes into their day as **Planned**, marked "From" you,
   and carries over and goes overdue like any other line. Leaders assign to their own team only, admins
   to anyone switched on. Nobody assigns to themselves (just log it).
 - **Working on a task you were given:** you change its status (In progress, Waiting, Done) as usual,
   but not its words, project or due date, and you can't delete it. Whoever can assign to you (your team
-  leader, or an admin) can change those, or **Withdraw** the task, until it's done.
+  leader, your department's Project Manager, or an admin) can change those, or **Withdraw** the task, until it's done.
 - **Comments:** every line has a **Comment** link (or "3 comments"). It opens the conversation under the
-  line. The person, their team leader and admins write; Directors read. Up to 500 characters; you can
+  line. The person, their team leader and admins write; Directors read. On an assigned task the
+  department's Project Manager can write too. Up to 500 characters; you can
   delete your own comments but not edit them. Withdrawing a task removes its comments too.
 - **Inbox:** under **Me**, with a count in the side menu: tasks given to you and other people's comments
   on your lines (or on lines you've commented on), since you last opened it. Nothing is emailed or sent
@@ -162,6 +193,8 @@ and only you can have tasks older than 7 days or up to 250 characters long.
   logged. Click a card to open the person. Directors, admins and the owner also get a **Watch how it
   works** button here: it opens the intro video (about 80 seconds; an unlisted YouTube video, with captions on)
   in a pop-up. Team leaders and members don't see it.
+- **Task overview:** every assigned task you may see, one table per department (above). Under **Team** for
+  Directors, admins and team leaders, **My department** for Project Managers, and **Me** for everyone else.
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
@@ -332,6 +365,11 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
   page's own shapes and type on the title and closing cards, and screens of this app with made-up
   sample data. Picture and notes: `design-reference/intro-video-reference.md`.
 
+- Task overview: https://in.pinterest.com/pin/890164682619712816/ (approved by Deepak in December 2026: a task
+  management dashboard with a tinted band above each table, clean hairline rows, small tinted priority
+  labels and one add button). Its blue and its side menu weren't used: the colours and type are the app's
+  own green and cream.
+
 Only the layout, type and colour system were taken from these references; no words, names, photos or logos.
 
 The **Assign a task** card, the comments under a line and the **Inbox** (added 17 Dec 2026) have no pin
@@ -348,6 +386,7 @@ status labels' tinted tags, and the lime green).
 | `src/store/` | `supabase.ts` (the real data) and `api.ts` (its connection to Supabase), `demo.ts` (the local preview on this Mac), `checks.ts` (shared messages). |
 | `src/lib/intro-video.ts` | The intro video's YouTube id (`INTRO_VIDEO_ID`) and its player and watch addresses. |
 | `tools/intro-video/` | How the intro video is made (not part of the website): see its README. |
-| `src/ui/` | The pages (`summary/` is the summary board, `my/Inbox.tsx` the Inbox, `SignInPage.tsx` the sign-in page). |
+| `src/lib/tasks.ts`, `src/store/task-checks.ts` | What counts as blocked or waiting, the order and the words of the Task overview; and the rules for changing a task. |
+| `src/ui/` | The pages (`tasks/` is the Task overview, `summary/` is the summary board, `my/Inbox.tsx` the Inbox, `SignInPage.tsx` the sign-in page). |
 | `public/brand/`, `public/fonts/` | The BTM logo and mark, and the Outfit font with its open font licence (`Outfit-OFL.txt`). |
 | `tests/` | All the tests (`tests/db/` runs the real database on PGlite). |
