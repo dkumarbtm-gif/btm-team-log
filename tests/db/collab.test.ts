@@ -46,8 +46,9 @@ describe('assigning tasks', () => {
     await refused(assign(DIRECTOR, MEMBER));
   });
 
-  it('nobody assigns to themselves or to someone switched off', async () => {
-    await refused(assign(ADMIN, ADMIN));
+  it('an admin may give themself a task; a leader may not; nobody assigns to someone switched off', async () => {
+    await assign(ADMIN, ADMIN);
+    await refused(assign(LEADER, LEADER));
     await refused(assign(ADMIN, OFF));
     await refused(assign(ADMIN, 'ghost@btm-financial.com'));
   });
