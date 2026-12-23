@@ -4,7 +4,7 @@
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { Unsub } from './types';
 
-export type Table = 'people' | 'items' | 'projects' | 'comments';
+export type Table = 'people' | 'items' | 'projects' | 'comments' | 'task_changes';
 export type Filter = { col: string; op: 'eq' | 'neq' | 'in' | 'gte' | 'lte'; value: unknown };
 export type Select = {
   table: Table;
@@ -40,7 +40,7 @@ export class ApiError extends Error {
   constructor(public code: string, message: string) { super(message); }
 }
 
-const TABLES: Table[] = ['people', 'items', 'projects', 'comments'];
+const TABLES: Table[] = ['people', 'items', 'projects', 'comments', 'task_changes'];
 
 function toAuthUser(u: User): AuthUser {
   const meta = u.user_metadata ?? {};

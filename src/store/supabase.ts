@@ -2,15 +2,18 @@
 // (supabase/migrations) is the gatekeeper; the checks here only turn refusals into plain words.
 import { normEmail, resolveAccess } from '../lib/access';
 import { canComment, canManageAssigned, isAssigned } from '../lib/collab';
-import { istToday } from '../lib/dates';
+import { addDays, istToday } from '../lib/dates';
+import { isOpen } from '../lib/items';
+import { COMPLETED_DAYS } from '../lib/tasks';
 import { ApiError, type Api, type AuthUser, type Filter, type Select, type Table } from './api';
 import { MailError, sendMail, type OutgoingMail } from './graph';
 import {
-  checkAssign, checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkNewPerson, checkOwnDelete, checkPersonUpdate, checkProfile, checkRemove,
+  checkComment, checkDepartment, checkLead, checkProjectFor, checkNewItem, checkNewPerson, checkOwnDelete, checkPersonUpdate, checkProfile, checkRemove,
   cleanProjectName, MSG, planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
-  checkLinks, checkProjectDescription,
+  checkLinks, checkNewTask, checkProjectDescription, checkRecipient,
 } from './checks';
-import type { Comment, InAccess, InboxEntry, Item, Person, Project, Session, Store, Unsub } from './types';
+import { planTaskUpdate } from './task-checks';
+import type { Comment, InAccess, InboxEntry, Item, Person, Project, Session, Store, Task, TaskChange, TaskFields, TaskPatch, TaskPerson, Unsub } from './types';
 
 type Row = Record<string, any>;
 const OPEN = ['progress', 'planned', 'waiting'];
@@ -22,17 +25,35 @@ export function toPerson(r: Row): Person {
     addedAt: ms(r.added_at) ?? 0, addedBy: r.added_by, invitedAt: ms(r.invited_at), lastSignInAt: ms(r.last_sign_in_at),
     hasHistory: !!r.has_history, lead: r.lead ?? null, leadName: r.lead_name ?? null, leadSince: ms(r.lead_since),
     title: r.title ?? null, phone: r.phone ?? null, photo: r.photo ?? null, inboxSeenAt: ms(r.inbox_seen_at),
-    department: r.department ?? null,
+    department: r.department ?? null, manages: r.manages ?? [],
   };
 }
+const toFields = (r: Row): TaskFields => ({
+  priority: r.priority ?? 'P3', latestUpdate: r.latest_update ?? null, blocker: r.blocker ?? null, dependsOn: r.depends_on ?? [],
+  dependency: r.dependency ?? null, approvalFrom: r.approval_from ?? null, waitingOn: r.waiting_on ?? null, resolveBy: r.resolve_by ?? null,
+  originalEta: r.original_eta ?? null, etaReason: r.eta_reason ?? null, assignedAt: ms(r.assigned_at),
+});
 export function toItem(r: Row): Item {
   return {
     id: r.id, owner: r.owner, text: r.text, status: r.status, project: r.project ?? null, date: r.date,
     target: r.target ?? null, doneDate: r.done_date ?? null, createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0,
     assignedBy: r.assigned_by ?? null, assignedByName: r.assigned_by_name ?? null, commentCount: Number(r.comment_count ?? 0),
-    details: r.details ?? null,
+    details: r.details ?? null, ...(r.assigned_by ? { task: toFields(r) } : {}),
   };
 }
+const toTask = (r: Row): Task => ({
+  ...toItem(r), task: toFields(r), ownerName: r.owner_name, department: r.owner_department ?? null, canManage: !!r.can_manage,
+  deps: (r.deps ?? []).map((d: Row) => ({ id: d.id, text: d.text, done: !!d.done, ownerName: d.owner_name })),
+});
+const toChange = (r: Row): TaskChange => ({
+  id: String(r.id), itemId: r.item_id, at: ms(r.at) ?? 0, byName: r.by_name, field: r.field, from: r.from_value ?? null, to: r.to_value ?? null, note: r.note ?? null,
+});
+/** The names the database uses for the fields of a task. */
+const COLUMN: Record<keyof TaskPatch, string> = {
+  text: 'text', details: 'details', status: 'status', owner: 'owner', target: 'target', priority: 'priority', latestUpdate: 'latest_update',
+  blocker: 'blocker', dependsOn: 'depends_on', dependency: 'dependency', approvalFrom: 'approval_from', waitingOn: 'waiting_on',
+  resolveBy: 'resolve_by', etaReason: 'eta_reason',
+};
 const toProject = (r: Row): Project => ({
   id: r.id, name: r.name, active: !!r.active, order: Number(r.sort_order) || 0, owner: r.owner,
   description: r.description ?? null, links: Array.isArray(r.links) ? r.links : [],
@@ -52,7 +73,7 @@ async function guard<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    if (e instanceof ApiError) throw new Error(e.code === 'network' ? MSG.offline : MSG.denied);
+    if (e instanceof ApiError) throw new Error(e.code === 'network' ? MSG.offline : e.code === 'BTM01' ? MSG.taskLoop : MSG.denied);
     throw e;
   }
 }
@@ -175,6 +196,24 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     return r ? toPerson(r) : null;
   };
 
+  // ---- assigned tasks (the Task overview) ----------------------------------------------------
+  const board = async (doneFrom: string): Promise<Task[]> => ((await api.rpc<Row[]>('task_board', { p_done_from: doneFrom })) ?? []).map(toTask);
+  const taskPeople = async (): Promise<TaskPerson[]> => (await api.rpc<TaskPerson[]>('task_people')) ?? [];
+  const boardWith = async (id: string): Promise<{ task: Task; all: Task[] }> => {
+    const all = await board(addDays(today(), -COMPLETED_DAYS));
+    const task = all.find((t) => t.id === id);
+    if (!task) throw new Error(MSG.taskGone);
+    return { task, all };
+  };
+  /** Someone you may give tasks to, or the reason why not. (Only the database knows a Project Manager's people.) */
+  const checkGiveTo = async (email: string): Promise<string> => {
+    const { access, team } = inSession();
+    const to = normEmail(email);
+    if ((await taskPeople()).some((p) => p.email === to)) return to;
+    checkRecipient(access, team, await personByEmail(to));
+    throw new Error(MSG.assignWho);
+  };
+
   // ---- sending mail from the admin's Outlook ------------------------------------------------
   async function askToSend(): Promise<never> {
     await api.auth.signIn(['email', 'Mail.Send']);
@@ -252,6 +291,20 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
         table: 'comments', where: [{ col: 'item_id', op: 'eq', value: itemId }], order: { col: 'created_at', asc: true },
       })).map(toComment), cb);
     },
+    watchTasks(doneFrom, cb) {
+      inSession();
+      return live(['items', 'people'], () => board(doneFrom), cb);
+    },
+    watchTaskPeople(cb) {
+      inSession();
+      return live(['people'], taskPeople, cb);
+    },
+    watchTaskChanges(itemId, cb) {
+      inSession();
+      return live(['task_changes'], async () => (await api.select({
+        table: 'task_changes', where: [{ col: 'item_id', op: 'eq', value: itemId }], order: { col: 'id', asc: true },
+      })).map(toChange), cb);
+    },
     watchInbox(cb) {
       inSession();
       return live(['items', 'comments', 'people'], async () => ((await api.rpc<Row[]>('inbox')) ?? []).map(toEntry), cb);
@@ -267,14 +320,14 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     updateItem: (id, p) => guard(async () => {
       const { access, team } = inSession();
       const item = await lineById(id);
-      let changes: Partial<Item>;
+      let changes: Partial<Item> & { etaReason?: string };
       if (item.owner === access.email) changes = isAssigned(item) ? planAssignedOwnUpdate(item, p, today()) : planItemUpdate(item, p, today());
       else if (canManageAssigned(access, team, { ...item, status: 'planned' })) changes = planManagedUpdate(item, p);
       else throw new Error(MSG.notMine);
-      const { doneDate: _server, ...patch } = changes;
+      const { doneDate: _server, etaReason, ...patch } = changes;
       if (Object.keys(patch).length === 0) return;
       if (patch.project !== undefined) await checkProject(item.owner, patch.project);
-      await api.rpc('update_item', { p_id: id, p_patch: patch });
+      await api.rpc('update_item', { p_id: id, p_patch: { ...patch, ...(etaReason ? { eta_reason: etaReason } : {}) } });
     }),
     deleteItem: (id) => guard(async () => {
       const { access, team } = inSession();
@@ -286,18 +339,35 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     }),
 
     assignTask: (t) => guard(async () => {
-      const { access, team } = inSession();
-      const to = normEmail(t.to);
-      // Team leaders can only read their own team, so anyone else is simply not theirs to assign to.
-      if (to !== access.email && !access.admin && !team.some((p) => p.email === to)) throw new Error(MSG.assignWho);
-      const f = checkAssign(access, team, await personByEmail(to), t);
+      inSession();
+      const to = await checkGiveTo(t.to);
+      const f = checkNewTask(t);
       await checkProject(to, f.project);
-      await api.rpc('assign_task', { p_to: to, p_text: f.text, p_project: f.project, p_target: f.target, p_details: f.details });
+      await api.rpc('assign_task', {
+        p_to: to, p_text: f.text, p_project: f.project, p_target: f.target, p_details: f.details, p_priority: f.priority, p_status: f.status,
+      });
+    }),
+    updateTask: (id, p) => guard(async () => {
+      const { access } = inSession();
+      const { task, all } = await boardWith(id);
+      const next = planTaskUpdate(task, access.email, p, today(), all);
+      if (next.owner !== undefined) next.owner = await checkGiveTo(next.owner);
+      const patch = Object.fromEntries(Object.entries(next).map(([k, v]) => [COLUMN[k as keyof TaskPatch], v]));
+      if (Object.keys(patch).length) await api.rpc('update_task', { p_id: id, p_patch: patch });
+    }),
+    withdrawTask: (id) => guard(async () => {
+      inSession();
+      const { task } = await boardWith(id);
+      if (!task.canManage) throw new Error(MSG.taskNotYours);
+      if (!isOpen(task)) throw new Error(MSG.assignedDone);
+      await api.rpc('delete_item', { p_id: id });
     }),
     addComment: (itemId, body) => guard(async () => {
       const { access, team } = inSession();
       const item = await lineById(itemId);
-      if (!canComment(access, team, item.owner)) throw new Error(MSG.commentWho);
+      // A Project Manager reads only assigned tasks outside their own log, and comments on those.
+      const runs = isAssigned(item) && !access.seesAll && !!access.manages?.length && !team.some((p) => p.email === item.owner);
+      if (!canComment(access, team, item.owner) && !runs) throw new Error(MSG.commentWho);
       await api.rpc('add_comment', { p_item: itemId, p_body: checkComment(body) });
     }),
     deleteComment: (id) => guard(async () => {

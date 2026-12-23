@@ -5,7 +5,7 @@ export const DOMAIN = 'btm-financial.com';
 export const OWNER = 'dkumar@btm-financial.com';
 
 export type Access =
-  | { kind: 'in'; email: string; isOwner: boolean; admin: boolean; seesAll: boolean }
+  | { kind: 'in'; email: string; isOwner: boolean; admin: boolean; seesAll: boolean; /** Project Manager of these departments. */ manages?: string[] }
   | { kind: 'out'; reason: 'no-email' | 'wrong-domain' | 'wrong-provider' | 'not-on-team' | 'switched-off' };
 
 export type AccessOutReason = Extract<Access, { kind: 'out' }>['reason'];
@@ -24,8 +24,9 @@ export function resolveAccess(a: { email: string | null; provider: string }, per
   const email = normEmail(a.email);
   if (!isBtmEmail(email)) return { kind: 'out', reason: 'wrong-domain' };
   if (a.provider !== 'microsoft.com') return { kind: 'out', reason: 'wrong-provider' };
-  if (email === OWNER) return { kind: 'in', email, isOwner: true, admin: true, seesAll: true };
+  const manages = person?.manages?.length ? { manages: person.manages } : {};
+  if (email === OWNER) return { kind: 'in', email, isOwner: true, admin: true, seesAll: true, ...manages };
   if (!person) return { kind: 'out', reason: 'not-on-team' };
   if (!person.active) return { kind: 'out', reason: 'switched-off' };
-  return { kind: 'in', email, isOwner: false, admin: person.admin, seesAll: person.admin || person.director };
+  return { kind: 'in', email, isOwner: false, admin: person.admin, seesAll: person.admin || person.director, ...manages };
 }

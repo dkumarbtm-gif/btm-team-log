@@ -95,7 +95,7 @@ describe('demo store', () => {
 
   it('gives roles only after a first sign-in, and adds new people as members (other admins)', async () => {
     s.viewAs('admin@btm-financial.com');
-    await expect(s.updatePerson('member3@btm-financial.com', { director: true })).rejects.toThrow('They need to sign in once before they can be made admin or Director.');
+    await expect(s.updatePerson('member3@btm-financial.com', { director: true })).rejects.toThrow('They need to sign in once before they can be made admin, Director or Project Manager.');
     await expect(s.addPerson({ email: 'new@btm-financial.com', name: 'New', admin: true, director: false })).rejects.toThrow('New people start as members. Only the owner can add someone as admin or Director straight away.');
     await s.updatePerson('member2@btm-financial.com', { director: true });
     expect(latest<Person[]>((cb) => s.watchPeople(cb)).find((p) => p.email === 'member2@btm-financial.com')?.director).toBe(true);
@@ -249,15 +249,15 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
   it('refuses assigning outside your team, to yourself, to someone switched off, or as a member or Director', async () => {
     const task = (to: string) => s.assignTask({ to, text: 'Prepare the client deck', project: null, target: null });
     s.viewAs(KARAN);
-    await expect(task(DIRECTOR)).rejects.toThrow('You can assign tasks only to your own team.');
+    await expect(task(DIRECTOR)).rejects.toThrow('You can assign tasks only to your own team or department.');
     await expect(task(KARAN)).rejects.toThrow('Add it to your own day instead.');
     s.viewAs(RAVI);
     await expect(task('off@btm-financial.com')).rejects.toThrow('That person is switched off.');
     await expect(s.assignTask({ to: MEMBER, text: 'ab', project: null, target: null })).rejects.toThrow('Write at least 3 characters.');
     s.viewAs(MEMBER);
-    await expect(task(NEHA)).rejects.toThrow('You can assign tasks only to your own team.');
+    await expect(task(NEHA)).rejects.toThrow('You can assign tasks only to your own team or department.');
     s.viewAs(DIRECTOR);
-    await expect(task(MEMBER)).rejects.toThrow('You can assign tasks only to your own team.');
+    await expect(task(MEMBER)).rejects.toThrow('You can assign tasks only to your own team or department.');
   });
 
   it('the assignee changes only the status, and cannot delete the task', async () => {
@@ -272,7 +272,7 @@ describe('assigned tasks, comments and the Inbox (local store)', () => {
   it('the leader edits and withdraws an open task, with its comments; not once it is done', async () => {
     const t = await assigned();
     s.viewAs(KARAN);
-    await s.updateItem(t.id, { text: 'Review the Q3 and Q4 numbers', target: '2026-12-23' });
+    await s.updateItem(t.id, { text: 'Review the Q3 and Q4 numbers', target: '2026-12-23', etaReason: 'The bank sent the numbers late' });
     await s.addComment(t.id, 'Start with Q4');
     s.viewAs(NEHA);
     await expect(s.deleteItem(t.id)).rejects.toThrow('You can only change your own lines.');

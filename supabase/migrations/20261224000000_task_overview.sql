@@ -45,7 +45,7 @@ alter table public.items
   add column blocker text check (char_length(blocker) between 1 and 300),
   add column depends_on text[] not null default '{}' check (cardinality(depends_on) <= 10),
   add column dependency text check (char_length(dependency) between 1 and 300),
-  add column approval_needed boolean not null default false,
+  -- Who has to approve it before it can go on; null when it isn't waiting for approval.
   add column approval_from text check (char_length(approval_from) between 1 and 80),
   add column waiting_on text check (char_length(waiting_on) between 1 and 120),
   add column resolve_by date,
@@ -53,8 +53,7 @@ alter table public.items
   add column original_eta date,
   add column eta_reason text check (char_length(eta_reason) between 1 and 300),
   -- When it was last given to someone (null: when it was created).
-  add column assigned_at timestamptz,
-  add constraint items_approval check (approval_needed = (approval_from is not null));
+  add column assigned_at timestamptz;
 create index items_depends_on on public.items using gin (depends_on);
 
 -- ---- Change history -------------------------------------------------------------------------------
@@ -225,7 +224,7 @@ declare
 begin
   if not btm.on_team() then perform btm.deny(); end if;
   if not btm.only_keys(p_patch, array['text', 'details', 'priority', 'owner', 'target', 'eta_reason', 'status', 'latest_update',
-      'blocker', 'depends_on', 'dependency', 'approval_needed', 'approval_from', 'waiting_on', 'resolve_by']) then
+      'blocker', 'depends_on', 'dependency', 'approval_from', 'waiting_on', 'resolve_by']) then
     perform btm.invalid('task');
   end if;
   select * into o from public.items where id = p_id and assigned_by is not null for update;
@@ -245,10 +244,7 @@ begin
   if p_patch ? 'dependency' then n.dependency := nullif(btrim(p_patch ->> 'dependency'), ''); end if;
   if p_patch ? 'waiting_on' then n.waiting_on := nullif(btrim(p_patch ->> 'waiting_on'), ''); end if;
   if p_patch ? 'resolve_by' then n.resolve_by := (p_patch ->> 'resolve_by')::date; end if;
-  if p_patch ? 'approval_needed' then n.approval_needed := coalesce((p_patch ->> 'approval_needed')::boolean, false); end if;
   if p_patch ? 'approval_from' then n.approval_from := nullif(btrim(p_patch ->> 'approval_from'), ''); end if;
-  if not n.approval_needed then n.approval_from := null; end if;
-  if n.approval_needed and n.approval_from is null then perform btm.invalid('approval_from'); end if;
   if p_patch ? 'depends_on' then
     if jsonb_typeof(p_patch -> 'depends_on') <> 'array' then perform btm.invalid('depends_on'); end if;
     n.depends_on := array(select d.id from jsonb_array_elements_text(p_patch -> 'depends_on') with ordinality as d(id, k)
@@ -302,7 +298,7 @@ begin
     assigned_by = n.assigned_by, assigned_by_name = n.assigned_by_name, assigned_at = n.assigned_at,
     target = n.target, eta_reason = n.eta_reason, status = n.status, done_date = n.done_date,
     latest_update = n.latest_update, blocker = n.blocker, depends_on = n.depends_on, dependency = n.dependency,
-    approval_needed = n.approval_needed, approval_from = n.approval_from, waiting_on = n.waiting_on,
+    approval_from = n.approval_from, waiting_on = n.waiting_on,
     resolve_by = n.resolve_by, updated_at = btm.now()
   where id = o.id;
 end $$;

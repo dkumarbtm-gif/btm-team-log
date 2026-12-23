@@ -31,6 +31,8 @@ export interface Person {
   inboxSeenAt: number | null;
   /** Their department (1–40 characters), or null. */
   department: string | null;
+  /** The departments they're Project Manager of. */
+  manages?: string[];
 }
 
 /** One line in someone's log. Dates are India-time `YYYY-MM-DD`. */
@@ -51,7 +53,68 @@ export interface Item {
   commentCount: number;
   /** Optional details under the line (up to 1,000 characters, several lines). */
   details: string | null;
+  /** Assigned tasks only: what the Task overview tracks. */
+  task?: TaskFields;
 }
+
+/** P1 Critical, P2 High, P3 Normal. */
+export type Priority = 'P1' | 'P2' | 'P3';
+
+/** What an assigned task carries on top of a line. `target` is its current ETA. */
+export interface TaskFields {
+  priority: Priority;
+  latestUpdate: string | null;
+  blocker: string | null;
+  /** The ids of the tasks that must be completed first, and any other deliverable. */
+  dependsOn: string[];
+  dependency: string | null;
+  /** Who has to approve it; null when it isn't waiting for approval. */
+  approvalFrom: string | null;
+  waitingOn: string | null;
+  /** When the blocker or approval should be resolved. */
+  resolveBy: string | null;
+  /** The first ETA, once it has been changed, and why it last changed. */
+  originalEta: string | null;
+  etaReason: string | null;
+  /** When it was last given to someone, if it changed hands. */
+  assignedAt: number | null;
+}
+
+/** A linked task: just its name and state, also for someone who couldn't open it. */
+export interface TaskDep { id: string; text: string; done: boolean; ownerName: string }
+
+/** A row of the Task overview. */
+export interface Task extends Item {
+  task: TaskFields;
+  ownerName: string;
+  department: string | null;
+  /** You may change everything about it (admin, its person's team leader or Project Manager). */
+  canManage: boolean;
+  deps: TaskDep[];
+}
+
+/** Someone you may give tasks to. */
+export type TaskPerson = Pick<Person, 'email' | 'name' | 'department'>;
+
+/** Only the fields to change. `approvalFrom`: a name while it's waiting for approval, null when it isn't. */
+export type TaskPatch = Partial<Pick<Item, 'text' | 'details' | 'status' | 'owner' | 'target'>
+  & Pick<TaskFields, 'priority' | 'latestUpdate' | 'blocker' | 'dependsOn' | 'dependency' | 'approvalFrom' | 'waitingOn' | 'resolveBy' | 'etaReason'>>;
+
+/** One recorded change: dates as YYYY-MM-DD, people and linked tasks by name. */
+export interface TaskChange {
+  id: string;
+  itemId: string;
+  at: number;
+  byName: string;
+  field: 'created' | 'text' | 'details' | 'priority' | 'owner' | 'target' | 'status' | 'latest_update' | 'blocker' | 'depends_on'
+    | 'dependency' | 'approval' | 'waiting_on' | 'resolve_by';
+  from: string | null;
+  to: string | null;
+  /** Why, for an ETA change. */
+  note: string | null;
+}
+
+export type NewTask = { to: string; text: string; project: string | null; target: string | null; details?: string | null; priority?: Priority; status?: Status };
 
 /** A comment on a line. Anyone who can see the line reads it; its owner, their leader and admins write. */
 export interface Comment {
@@ -102,7 +165,7 @@ export type Session =
 export type NewItem = { text: string; status: Status; project: string | null; date: string; target: string | null; details?: string | null };
 
 /** The store sets doneDate itself: the day it's marked done, null when it leaves done. */
-export type ItemPatch = Partial<Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'details'>>;
+export type ItemPatch = Partial<Pick<Item, 'text' | 'status' | 'project' | 'date' | 'target' | 'details'>> & { /** Why an assigned task's due date moves. */ etaReason?: string | null };
 
 export type Unsub = () => void;
 
@@ -134,8 +197,18 @@ export interface Store {
   updateItem(id: string, p: ItemPatch): Promise<void>;
   /** Your own line; or withdraw an open assigned task (admins and the person's current leader). */
   deleteItem(id: string): Promise<void>;
-  /** Admins (anyone switched on) and team leaders (their team): a planned line in that person's log, dated today. */
-  assignTask(t: { to: string; text: string; project: string | null; target: string | null; details?: string | null }): Promise<void>;
+  /** Admins (anyone switched on), team leaders (their team) and Project Managers (their departments): a line in that person's log, dated today. */
+  assignTask(t: NewTask): Promise<void>;
+  /** The Task overview: every assigned task you can see that isn't completed, or was completed on or after `doneFrom`. */
+  watchTasks(doneFrom: string, cb: (tasks: Task[]) => void): Unsub;
+  /** The people you may give tasks to (none for most people). */
+  watchTaskPeople(cb: (people: TaskPerson[]) => void): Unsub;
+  /** A task's history, oldest first. */
+  watchTaskChanges(itemId: string, cb: (changes: TaskChange[]) => void): Unsub;
+  /** The person who has it: progress, blockers, dependencies and approvals. Whoever manages it: everything. */
+  updateTask(id: string, p: TaskPatch): Promise<void>;
+  /** Whoever manages it, while it isn't completed. */
+  withdrawTask(id: string): Promise<void>;
   /** A line's comments, oldest first. Only for lines you can see. */
   watchComments(itemId: string, cb: (comments: Comment[]) => void): Unsub;
   addComment(itemId: string, body: string): Promise<void>;
@@ -149,7 +222,7 @@ export interface Store {
   /** `lead` (optional) must be switched on and have signed in once. */
   addPerson(p: { email: string; name: string; admin: boolean; director: boolean; department?: string | null; lead?: string | null }): Promise<void>;
   /** `lead` sets or clears the person's team leader; the store fills in `leadName`. */
-  updatePerson(email: string, p: Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'lead' | 'department'>>): Promise<void>;
+  updatePerson(email: string, p: Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'lead' | 'department' | 'manages'>>): Promise<void>;
   removePerson(email: string): Promise<void>;
   markInvited(email: string): Promise<void>;
   /** Admins: send a branded invite from their own Outlook (Microsoft Graph), then mark them invited. */

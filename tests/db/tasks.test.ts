@@ -131,11 +131,11 @@ describe('changing a task', () => {
     const id = await assign(ADMIN, MEMBER, { target: '2026-12-20' });
     await change(MEMBER, id, {
       status: 'waiting', latest_update: ' Sent to the vendor ', blocker: 'Vendor has not replied', waiting_on: 'Vendor',
-      dependency: 'Signed quote', approval_needed: true, approval_from: 'Head of HR', resolve_by: '2026-12-22',
+      dependency: 'Signed quote', approval_from: 'Head of HR', resolve_by: '2026-12-22',
     });
     expect(await raw(id)).toMatchObject({
       status: 'waiting', latest_update: 'Sent to the vendor', blocker: 'Vendor has not replied', waiting_on: 'Vendor',
-      dependency: 'Signed quote', approval_needed: true, approval_from: 'Head of HR', resolve_by: '2026-12-22',
+      dependency: 'Signed quote', approval_from: 'Head of HR', resolve_by: '2026-12-22',
     });
     await refused(change(MEMBER, id, { priority: 'P1' }));
     await refused(change(MEMBER, id, { target: '2026-12-30', eta_reason: 'Need more time' }));
@@ -167,12 +167,12 @@ describe('changing a task', () => {
     await refused(change(ADMIN, id, { depends_on: 'not a list' }));
   });
 
-  it('waiting for approval needs a name, and the name goes when it is no longer waiting', async () => {
+  it('waits for approval while it has an approver’s name', async () => {
     const id = await assign(ADMIN, MEMBER);
-    await refused(change(MEMBER, id, { approval_needed: true }));
-    await change(MEMBER, id, { approval_needed: true, approval_from: 'Finance head' });
-    await change(MEMBER, id, { approval_needed: false });
-    expect(await raw(id)).toMatchObject({ approval_needed: false, approval_from: null });
+    await change(MEMBER, id, { approval_from: 'Finance head' });
+    expect((await raw(id)).approval_from).toBe('Finance head');
+    await change(MEMBER, id, { approval_from: null });
+    expect((await raw(id)).approval_from).toBeNull();
   });
 
   it('a completed task changes only by being reopened: managers any time, the assignee for 7 days', async () => {
@@ -309,7 +309,7 @@ describe('the change history', () => {
     const id = await assign(ADMIN, MEMBER, { target: '2026-12-20' });
     await change(PM, id, { priority: 'P1', target: '2026-12-31', eta_reason: 'Vendor delay', owner: MEMBER2 });
     await db.as(MEMBER2, 'select public.update_item($1, $2::jsonb)', [id, JSON.stringify({ status: 'progress' })]);
-    await change(MEMBER2, id, { approval_needed: true, approval_from: 'Head of HR' });
+    await change(MEMBER2, id, { approval_from: 'Head of HR' });
     expect(await history(id)).toEqual([
       ['created', null, 'Meera Iyer', null, 'Ravi Menon'],
       ['priority', 'P3', 'P1', null, 'Priya Nair'],

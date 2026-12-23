@@ -4,9 +4,9 @@
 import { ApiError, type Api, type AuthUser, type Filter, type Table } from '../../src/store/api';
 import type { Db, Row } from './harness';
 
-const TABLES: Table[] = ['people', 'items', 'projects', 'comments'];
+const TABLES: Table[] = ['people', 'items', 'projects', 'comments', 'task_changes'];
 /** Database functions that return a set of rows (Supabase returns them as an array). */
-const SET_RETURNING = new Set(['inbox']);
+const SET_RETURNING = new Set(['inbox', 'task_board', 'task_people']);
 
 const ident = (s: string) => {
   if (!/^[a-z_]+$/.test(s)) throw new Error(`Not a plain name: ${s}`);

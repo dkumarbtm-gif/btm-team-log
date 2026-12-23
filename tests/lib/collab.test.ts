@@ -36,8 +36,9 @@ describe('canAssign', () => {
     expect(can(MEERA, NEHA)).toBe(false);
     expect(can(ASHA, MEERA)).toBe(false);
   });
-  it('never to yourself or to someone switched off', () => {
-    expect(can(RAVI, RAVI)).toBe(false);
+  it('to yourself only as an admin, and never to someone switched off', () => {
+    expect(can(RAVI, RAVI)).toBe(true);
+    expect(can(KARAN, KARAN)).toBe(false);
     expect(can(RAVI, VIKRAM)).toBe(false);
   });
 });

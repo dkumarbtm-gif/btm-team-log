@@ -3,8 +3,9 @@
 import { isBtmEmail, normEmail, OWNER } from '../lib/access';
 import { inWindow } from '../lib/dates';
 import { canAssign, isAssigned } from '../lib/collab';
+import { PRIORITIES } from '../lib/tasks';
 import { canChangeStatus, canDelete, canEditFully, cleanText, STATUSES, textError } from '../lib/items';
-import type { InAccess, Item, ItemPatch, NewItem, Person, Project, ProjectLink } from './types';
+import type { InAccess, Item, ItemPatch, NewItem, NewTask, Person, Priority, Project, ProjectLink } from './types';
 
 export const MSG = {
   window: 'You can add lines for the last 7 days only.',
@@ -44,10 +45,10 @@ export const MSG = {
   phone: 'Use digits, spaces and + ( ) - only for the phone number.',
   photoBad: 'That photo couldn’t be used. Try a different picture.',
   photoBig: 'That photo is too large. Try a smaller picture.',
-  notYet: 'They need to sign in once before they can be made admin or Director.',
+  notYet: 'They need to sign in once before they can be made admin, Director or Project Manager.',
   startAsMember: 'New people start as members. Only the owner can add someone as admin or Director straight away.',
   denied: 'You don’t have permission to do that. If you think you should, ask an admin.',
-  assignWho: 'You can assign tasks only to your own team.',
+  assignWho: 'You can assign tasks only to your own team or department.',
   assignSelf: 'Add it to your own day instead.',
   assignOff: 'That person is switched off.',
   assignedOnly: 'This task was assigned to you, so only its status can change.',
@@ -62,6 +63,24 @@ export const MSG = {
   department: 'Keep the department name to 40 characters.',
   detailsLong: 'Keep the details to 1,000 characters.',
   projectNotYours: 'That project isn’t on this person’s list.',
+  taskManagers: 'Only admins, their team leader and their Project Manager can change the task, its priority, ETA or person.',
+  taskNotYours: 'You can only change your own tasks and tasks you manage.',
+  taskGone: 'That task no longer exists.',
+  taskDone: 'This task is completed. Change its status first to change anything else.',
+  taskDoneOld: 'This task was completed more than 7 days ago. Ask whoever manages it to reopen it.',
+  taskLoop: 'These tasks would be waiting for each other. Remove one of the links.',
+  taskLinks: 'Link up to 10 tasks.',
+  taskLinkWho: 'You can link only tasks you can see.',
+  priority: 'Pick a priority.',
+  etaReason: 'Say why the ETA is changing.',
+  approvalFrom: 'Add who needs to approve it.',
+  updateLong: 'Keep the latest update to 500 characters.',
+  blockerLong: 'Keep the blocker to 300 characters.',
+  dependencyLong: 'Keep the other dependency to 300 characters.',
+  etaReasonLong: 'Keep the reason to 300 characters.',
+  waitingOnLong: 'Keep “Waiting on” to 120 characters.',
+  approvalFromLong: 'Keep the approver’s name to 80 characters.',
+  manages: 'Someone can be Project Manager of up to 10 departments.',
   loadFailed: 'Some of the team log couldn’t load. Check your internet connection and reload the page. If the app was only just set up, the database can need a few minutes to get ready.',
 } as const;
 
@@ -115,10 +134,12 @@ export function checkNewPerson(p: { email: string; name: string; admin?: boolean
   return { email, name };
 }
 
-export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'department'>>>(current: Person, p: T, byOwner = false): T {
+export function checkPersonUpdate<T extends Partial<Pick<Person, 'name' | 'admin' | 'director' | 'active' | 'department' | 'manages'>>>(current: Person, p: T, byOwner = false): T {
   const email = current.email;
   if (email === OWNER && (p.active === false || p.admin === false)) fail(MSG.owner);
-  const grants = (p.admin === true && !current.admin) || (p.director === true && !current.director);
+  if (p.manages !== undefined) p = { ...p, manages: checkManages(p.manages) };
+  const grants = (p.admin === true && !current.admin) || (p.director === true && !current.director)
+    || !!p.manages?.some((d) => !current.manages?.includes(d));
   if (grants && current.lastSignInAt === null && email !== OWNER && !byOwner) fail(MSG.notYet);
   if (p.department !== undefined) p = { ...p, department: checkDepartment(p.department) };
   if (p.name !== undefined) {
@@ -232,15 +253,26 @@ export function checkProfile(p: Partial<Pick<Person, 'name' | 'title' | 'phone' 
   return out;
 }
 
-/** An assigned task, cleaned; refuses with the reason when this person can't assign it to `to`. */
-export function checkAssign(access: InAccess, team: Person[], to: Person | null, t: { text: string; project: string | null; target: string | null; details?: string | null }): { text: string; project: string | null; target: string | null; details: string | null } {
-  if (!to) fail(MSG.noPerson);
-  if (to!.email === access.email) fail(MSG.assignSelf);
-  if (!to!.active) fail(MSG.assignOff);
-  if (!canAssign(access, team, to!)) fail(MSG.assignWho);
+/** Refuses with the reason when this person can't give tasks to `to` (null: nobody they can see). */
+export function checkRecipient(access: InAccess, team: Person[], to: Person | null): void {
+  if (!to) fail(access.admin ? MSG.noPerson : MSG.assignWho);
+  if (!canAssign(access, team, to!)) {
+    fail(to!.email === access.email ? MSG.assignSelf : !to!.active && canAssign(access, team, { ...to!, active: true }) ? MSG.assignOff : MSG.assignWho);
+  }
+}
+
+export function checkPriority(p: Priority): Priority {
+  if (!PRIORITIES.includes(p)) fail(MSG.priority);
+  return p;
+}
+
+/** A new assigned task, cleaned. */
+export function checkNewTask(t: NewTask): Required<Omit<NewTask, 'to'>> {
   const err = textError(t.text);
   if (err) fail(err);
-  return { text: cleanText(t.text), project: t.project, target: t.target, details: checkDetails(t.details) };
+  const status = t.status ?? 'planned';
+  if (!STATUSES.includes(status)) fail(MSG.status);
+  return { text: cleanText(t.text), project: t.project, target: t.target, details: checkDetails(t.details), priority: checkPriority(t.priority ?? 'P3'), status };
 }
 
 /** The person an assigned task was given to may change its status only (with the usual old-line rules). */
@@ -250,10 +282,10 @@ export function planAssignedOwnUpdate(item: Item, p: ItemPatch, today: string): 
   return changes;
 }
 
-/** Admins and the person's leader change an open assigned task's words, project and due date only. */
-export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> {
+/** Admins and the person's leader change an open assigned task's words, project and due date only. Moving a due date needs a reason. */
+export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> & { etaReason?: string } {
   if (item.status === 'done') fail(MSG.assignedDone);
-  const next: Partial<Item> = {};
+  const next: Partial<Item> & { etaReason?: string } = {};
   if (p.text !== undefined && cleanText(p.text) !== item.text) {
     const err = textError(p.text);
     if (err) fail(err);
@@ -261,7 +293,11 @@ export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> {
   }
   if (p.project !== undefined && p.project !== item.project) next.project = p.project;
   if (p.details !== undefined && checkDetails(p.details) !== item.details) next.details = checkDetails(p.details);
-  if (p.target !== undefined && p.target !== item.target) next.target = p.target;
+  if (p.target !== undefined && p.target !== item.target) {
+    next.target = p.target;
+    const reason = checkEtaReason(item.target, p.etaReason);
+    if (reason) next.etaReason = reason;
+  }
   if ((p.status !== undefined && p.status !== item.status) || (p.date !== undefined && p.date !== item.date)) fail(MSG.denied);
   return next;
 }
@@ -289,6 +325,27 @@ export function checkDetails(d: string | null | undefined): string | null {
   const v = (d ?? '').trim();
   if (v.length > DETAILS_MAX) fail(MSG.detailsLong);
   return v || null;
+}
+
+export const ETA_REASON_MAX = 300;
+
+/** Why an ETA moves: needed whenever there was one already. */
+export function checkEtaReason(before: string | null, reason: string | null | undefined): string | null {
+  const r = (reason ?? '').trim();
+  if (before !== null && !r) fail(MSG.etaReason);
+  if (r.length > ETA_REASON_MAX) fail(MSG.etaReasonLong);
+  return r || null;
+}
+
+/** The departments someone is Project Manager of: cleaned, without blanks and repeats. */
+export function checkManages(list: string[]): string[] {
+  const out: string[] = [];
+  for (const d of list) {
+    const name = checkDepartment(d);
+    if (name && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+  }
+  if (out.length > 10) fail(MSG.manages);
+  return out;
 }
 
 /** A department name, cleaned; empty becomes null. */
