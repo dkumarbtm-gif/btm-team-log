@@ -2,6 +2,7 @@
 // hearing about changes, and Microsoft sign-in. The Supabase store uses only this, so the tests can
 // run the same store against the real database rules on PGlite (tests/db/pgapi.ts).
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { onWake } from '../lib/wake';
 import type { Unsub } from './types';
 
 export type Table = 'people' | 'items' | 'projects' | 'comments' | 'task_changes';
@@ -24,6 +25,8 @@ export interface Api {
   rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
   /** Some row in `table` changed (live updates). */
   onChange(cb: (table: Table) => void): Unsub;
+  /** The person came back to this window: time to catch up on anything live updates didn't mention. */
+  onWake(cb: () => void): Unsub;
   auth: {
     /** The signed-in user now and after every change; `error` is a sign-in error code from Microsoft's return trip. */
     onUser(cb: (user: AuthUser | null, error?: string) => void): Unsub;
@@ -115,6 +118,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       openChannel();
       return () => { changeListeners.delete(cb); };
     },
+    onWake: (cb) => onWake(cb),
     auth: {
       onUser(cb) {
         let first = true;

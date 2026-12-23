@@ -130,7 +130,12 @@ Completed tasks stay for 30 days.
   P3 Normal**, an ETA and a status. It goes into that person's day and Inbox like any assigned task.
 - **Click a task** for everything about it, its comments and its **History**: every change of priority, ETA,
   owner, status, blocker, dependency or approval, with who made it and when. The history can't be edited.
-- **Changing an ETA** needs a reason. The table then shows both dates ("30 Nov → 31 Dec") and the reason.
+- **Changing an ETA**, or taking it away, needs a reason. The table then shows both dates ("30 Nov → 31 Dec")
+  and the reason.
+- **Giving a task to someone else** moves it into their day from today, with its comments and history: they
+  can read what was written before. Old comments don't show up as new in their Inbox.
+- **Staying up to date:** changes by others appear by themselves. A few can't be announced (a task given to
+  someone else leaves your list, someone joins a department): those show when you come back to the window.
 - **The person who has the task** updates its status, latest update, blockers, dependencies and approvals.
   Its words, priority, ETA and owner belong to whoever manages it.
 - **Status words:** the overview says Not Started, In Progress, On Hold and Completed. On My day the same
@@ -316,7 +321,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (326 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (432 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.

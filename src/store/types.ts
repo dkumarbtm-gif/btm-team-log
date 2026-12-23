@@ -96,9 +96,13 @@ export interface Task extends Item {
 /** Someone you may give tasks to. */
 export type TaskPerson = Pick<Person, 'email' | 'name' | 'department'>;
 
-/** Only the fields to change. `approvalFrom`: a name while it's waiting for approval, null when it isn't. */
+/**
+ * Only the fields to change. `approvalFrom`: a name while it's waiting for approval, null when it isn't.
+ * `link` and `unlink` add and remove tasks it depends on, leaving the others as they are.
+ */
 export type TaskPatch = Partial<Pick<Item, 'text' | 'details' | 'status' | 'owner' | 'target'>
-  & Pick<TaskFields, 'priority' | 'latestUpdate' | 'blocker' | 'dependsOn' | 'dependency' | 'approvalFrom' | 'waitingOn' | 'resolveBy' | 'etaReason'>>;
+  & Pick<TaskFields, 'priority' | 'latestUpdate' | 'blocker' | 'dependency' | 'approvalFrom' | 'waitingOn' | 'resolveBy' | 'etaReason'>
+  & { link: string[]; unlink: string[] }>;
 
 /** One recorded change: dates as YYYY-MM-DD, people and linked tasks by name. */
 export interface TaskChange {
@@ -199,8 +203,8 @@ export interface Store {
   deleteItem(id: string): Promise<void>;
   /** Admins (anyone switched on), team leaders (their team) and Project Managers (their departments): a line in that person's log, dated today. */
   assignTask(t: NewTask): Promise<void>;
-  /** The Task overview: every assigned task you can see that isn't completed, or was completed on or after `doneFrom`. */
-  watchTasks(doneFrom: string, cb: (tasks: Task[]) => void): Unsub;
+  /** The Task overview: every assigned task you can see that isn't completed, or was completed on or after `doneFrom`; and the task `also`, whenever it was completed. */
+  watchTasks(doneFrom: string, cb: (tasks: Task[]) => void, also?: string): Unsub;
   /** The people you may give tasks to (none for most people). */
   watchTaskPeople(cb: (people: TaskPerson[]) => void): Unsub;
   /** A task's history, oldest first. */

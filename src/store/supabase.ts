@@ -1,7 +1,7 @@
 // The real store: Microsoft sign-in through Supabase, data in Supabase's Postgres. The database
 // (supabase/migrations) is the gatekeeper; the checks here only turn refusals into plain words.
 import { normEmail, resolveAccess } from '../lib/access';
-import { canComment, canManageAssigned, isAssigned } from '../lib/collab';
+import { canComment, canManageAssigned, isAssigned, runsDepartment } from '../lib/collab';
 import { addDays, istToday } from '../lib/dates';
 import { isOpen } from '../lib/items';
 import { COMPLETED_DAYS } from '../lib/tasks';
@@ -51,7 +51,7 @@ const toChange = (r: Row): TaskChange => ({
 /** The names the database uses for the fields of a task. */
 const COLUMN: Record<keyof TaskPatch, string> = {
   text: 'text', details: 'details', status: 'status', owner: 'owner', target: 'target', priority: 'priority', latestUpdate: 'latest_update',
-  blocker: 'blocker', dependsOn: 'depends_on', dependency: 'dependency', approvalFrom: 'approval_from', waitingOn: 'waiting_on',
+  blocker: 'blocker', link: 'link', unlink: 'unlink', dependency: 'dependency', approvalFrom: 'approval_from', waitingOn: 'waiting_on',
   resolveBy: 'resolve_by', etaReason: 'eta_reason',
 };
 const toProject = (r: Row): Project => ({
@@ -151,20 +151,28 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
   const requireAdmin = () => { if (!inSession().access.admin) throw new Error(MSG.admins); };
 
   // ---- reading ----------------------------------------------------------------------------
+  // Supabase announces a change only to people who can still see the row afterwards: a task given to
+  // someone else, or a department someone joined, can go unannounced. Coming back to the window reads
+  // everything on the page again, and so does finding out that a task is gone.
+  const reads = new Set<() => void>();
+  const readAgain = () => [...reads].forEach((read) => read());
+  const stopWake = api.onWake(readAgain);
+
   /** Runs `load` now and again (debounced) whenever one of `tables` changes. Failures show MSG.loadFailed. */
   function live<T>(tables: Table[], load: () => Promise<T>, cb: (v: T) => void): Unsub {
     let stopped = false;
     let running = false;
     let again = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const run = async () => {
+    const run = async (quiet = false) => {
       if (running) { again = true; return; }
       running = true;
       try {
         const v = await load();
         if (!stopped) cb(v);
       } catch (e) {
-        if (!stopped) { console.error('A live update stopped', e); report(MSG.loadFailed); }
+        // Coming back while the connection isn't up yet: what's on the page stays, and it isn't worth a warning.
+        if (!stopped) { console.error('A live update stopped', e); if (!quiet) report(MSG.loadFailed); }
       } finally {
         running = false;
         if (again && !stopped) { again = false; void run(); }
@@ -174,9 +182,11 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     const off = api.onChange((t) => {
       if (!tables.includes(t)) return;
       clearTimeout(timer);
-      timer = setTimeout(run, debounce);
+      timer = setTimeout(() => void run(), debounce);
     });
-    return () => { stopped = true; clearTimeout(timer); off(); };
+    const catchUp = () => void run(true);
+    reads.add(catchUp);
+    return () => { stopped = true; clearTimeout(timer); off(); reads.delete(catchUp); };
   }
   const owners = (sc: Scope): Filter[] => (sc.all ? [] : [{ col: 'owner', op: 'in', value: sc.owners }]);
   const items = async (q: Omit<Select, 'table'>) => (await api.select({ table: 'items', ...q })).map(toItem);
@@ -197,12 +207,13 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
   };
 
   // ---- assigned tasks (the Task overview) ----------------------------------------------------
-  const board = async (doneFrom: string): Promise<Task[]> => ((await api.rpc<Row[]>('task_board', { p_done_from: doneFrom })) ?? []).map(toTask);
+  const board = async (doneFrom: string, also: string | null = null): Promise<Task[]> =>
+    ((await api.rpc<Row[]>('task_board', { p_done_from: doneFrom, p_also: also })) ?? []).map(toTask);
   const taskPeople = async (): Promise<TaskPerson[]> => (await api.rpc<TaskPerson[]>('task_people')) ?? [];
   const boardWith = async (id: string): Promise<{ task: Task; all: Task[] }> => {
-    const all = await board(addDays(today(), -COMPLETED_DAYS));
+    const all = await board(addDays(today(), -COMPLETED_DAYS), id);
     const task = all.find((t) => t.id === id);
-    if (!task) throw new Error(MSG.taskGone);
+    if (!task) { readAgain(); throw new Error(MSG.taskGone); }
     return { task, all };
   };
   /** Someone you may give tasks to, or the reason why not. (Only the database knows a Project Manager's people.) */
@@ -233,7 +244,7 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
   return {
     mode: 'supabase',
     today,
-    _close() { generation++; stopPeople?.(); stopUser(); },
+    _close() { generation++; stopPeople?.(); stopUser(); stopWake(); },
 
     onSession(cb) {
       sessionListeners.add(cb);
@@ -291,9 +302,9 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
         table: 'comments', where: [{ col: 'item_id', op: 'eq', value: itemId }], order: { col: 'created_at', asc: true },
       })).map(toComment), cb);
     },
-    watchTasks(doneFrom, cb) {
+    watchTasks(doneFrom, cb, also) {
       inSession();
-      return live(['items', 'people'], () => board(doneFrom), cb);
+      return live(['items', 'people'], () => board(doneFrom, also), cb);
     },
     watchTaskPeople(cb) {
       inSession();
@@ -365,8 +376,10 @@ export function createSupabaseStore(api: Api, opts: { now?: () => Date; debounce
     addComment: (itemId, body) => guard(async () => {
       const { access, team } = inSession();
       const item = await lineById(itemId);
-      // A Project Manager reads only assigned tasks outside their own log, and comments on those.
-      const runs = isAssigned(item) && !access.seesAll && !!access.manages?.length && !team.some((p) => p.email === item.owner);
+      // Outside their own log and team, a Project Manager reads only the assigned tasks of their departments,
+      // and comments on those. One who sees everyone (a Director too) can look the department up.
+      const runs = isAssigned(item) && !!access.manages?.length && !team.some((p) => p.email === item.owner)
+        && (!access.seesAll || runsDepartment(access, (await personByEmail(item.owner))?.department ?? null));
       if (!canComment(access, team, item.owner) && !runs) throw new Error(MSG.commentWho);
       await api.rpc('add_comment', { p_item: itemId, p_body: checkComment(body) });
     }),

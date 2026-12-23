@@ -84,6 +84,10 @@ describe('who sees which tasks', () => {
     await db.root(`update public.items set status = 'done', date = '2026-11-01', done_date = '2026-11-17' where id = $1`, [old]);
     expect(await texts(SALES)).toEqual(['Task for Sunil']);
     expect((await board(SALES, '2026-11-17')).map((t) => t.text).sort()).toEqual(['Finished long ago', 'Task for Sunil']);
+    // One older task by name, only for those who may see it.
+    const withOld = async (who: string) => (await db.as(who, `select x.e from public.task_board('2026-11-18', $1) as x(e)`, [old])).map((r) => (r.e as Row).text);
+    expect(await withOld(SALES)).toContain('Finished long ago');
+    expect(await withOld(MEMBER)).not.toContain('Finished long ago');
   });
 
   it('only the database functions write: no direct changes, and strangers get nothing', async () => {
@@ -210,18 +214,25 @@ describe('ETA changes', () => {
     expect((await raw(id)).original_eta).toBeNull();
   });
 
-  it('a due date changed the old way is tracked too, and never keeps the reason of an earlier change', async () => {
+  it('taking an ETA away and setting another one still needs a reason each time', async () => {
+    const id = await assign(ADMIN, MEMBER, { target: '2026-12-20' });
+    await refused(change(ADMIN, id, { target: null }));
+    await change(ADMIN, id, { target: null, eta_reason: 'On hold for now' });
+    await refused(change(ADMIN, id, { target: '2027-02-28' }));
+    await change(ADMIN, id, { target: '2027-02-28', eta_reason: 'Starting again' });
+    expect(await raw(id)).toMatchObject({ target: '2027-02-28', original_eta: '2026-12-20', eta_reason: 'Starting again' });
+  });
+
+  it('a due date changed on the person’s page needs a reason and is tracked too', async () => {
     const id = await assign(ADMIN, MEMBER, { target: '2026-12-20' });
     await change(ADMIN, id, { target: '2026-12-25', eta_reason: 'Vendor delay' });
-    await db.as(LEADER, 'select public.update_item($1, $2::jsonb)', [id, JSON.stringify({ target: '2026-12-28' })]);
-    expect(await raw(id)).toMatchObject({ target: '2026-12-28', original_eta: '2026-12-20', eta_reason: null });
+    await refused(db.as(LEADER, 'select public.update_item($1, $2::jsonb)', [id, JSON.stringify({ target: '2026-12-28' })]));
     await db.as(LEADER, 'select public.update_item($1, $2::jsonb)', [id, JSON.stringify({ target: '2026-12-29', eta_reason: 'Karan’s reason' })]);
     await db.as(LEADER, 'select public.update_item($1, $2::jsonb)', [id, JSON.stringify({ text: 'Prepare the new joining kit' })]);
     expect((await raw(id)).eta_reason).toBe('Karan’s reason');
     expect((await history(id)).filter((h) => h[0] === 'target')).toEqual([
       ['target', '2026-12-20', '2026-12-25', 'Vendor delay', 'Ravi Menon'],
-      ['target', '2026-12-25', '2026-12-28', null, 'Karan Shah'],
-      ['target', '2026-12-28', '2026-12-29', 'Karan’s reason', 'Karan Shah'],
+      ['target', '2026-12-25', '2026-12-29', 'Karan’s reason', 'Karan Shah'],
     ]);
   });
 });
@@ -242,6 +253,20 @@ describe('reassigning', () => {
     expect((await db.root('select has_history from public.people where email = $1', [MEMBER2]))[0].has_history).toBe(true);
   });
 
+  it('starts afresh for the new person: today’s date, and no old comments in their Inbox', async () => {
+    const id = await assign(ADMIN, MEMBER);
+    await db.root(`update public.items set date = '2026-12-10' where id = $1`, [id]);
+    await db.as(ADMIN, `select public.add_comment($1, 'Meera, please hurry')`, [id]);
+    await db.setNow('2026-12-18T07:00:00Z');
+    await change(PM, id, { owner: MEMBER2 });
+    const inbox = async () => (await db.as(MEMBER2, 'select x.e from public.inbox() as x(e)')).map((r) => (r.e as Row).kind);
+    expect((await db.root('select date::text as d from public.items where id = $1', [id]))[0].d).toBe(TODAY);
+    expect(await inbox()).toEqual(['task']);
+    await db.setNow('2026-12-18T07:05:00Z');
+    await db.as(ADMIN, `select public.add_comment($1, 'Neha, welcome')`, [id]);
+    expect(await inbox()).toEqual(['comment', 'task']);
+  });
+
   it('only to someone switched on that you may give tasks to', async () => {
     const id = await assign(ADMIN, MEMBER);
     await refused(change(PM, id, { owner: SALES }));
@@ -257,34 +282,62 @@ describe('dependencies', () => {
   it('a linked task shows its name and state even to someone who cannot open it', async () => {
     const first = await assign(ADMIN, SALES, { text: 'Sign the vendor contract' });
     const id = await assign(ADMIN, MEMBER);
-    await change(ADMIN, id, { depends_on: [first] });
+    await change(ADMIN, id, { link: [first] });
     expect((await row(MEMBER, id)).deps).toEqual([{ id: first, text: 'Sign the vendor contract', done: false, owner_name: 'Sunil Verma' }]);
     await change(SALES, first, { status: 'done' });
     expect((await row(MEMBER, id)).deps[0].done).toBe(true);
     // Meera keeps the link she can't open while changing something else, and may remove it.
-    await change(MEMBER, id, { depends_on: [first], blocker: 'Room not booked' });
-    await change(MEMBER, id, { depends_on: [] });
-    await refused(change(MEMBER, id, { depends_on: [first] }));
+    await change(MEMBER, id, { link: [first], blocker: 'Room not booked' });
+    await change(MEMBER, id, { unlink: [first] });
+    expect((await raw(id)).depends_on).toEqual([]);
+    await refused(change(MEMBER, id, { link: [first] }));
+  });
+
+  it('links added by two people at once both stay', async () => {
+    const [id, a, b] = [await assign(ADMIN, MEMBER), await assign(ADMIN, MEMBER2), await assign(ADMIN, SALES)];
+    await change(PM, id, { link: [a] });
+    await change(ADMIN, id, { link: [b] });
+    expect((await raw(id)).depends_on).toEqual([a, b]);
+    await change(PM, id, { unlink: [a] });
+    expect((await raw(id)).depends_on).toEqual([b]);
+  });
+
+  it('never opens a window onto a line you cannot see, however the request is written', async () => {
+    const [id, mine] = [await assign(ADMIN, MEMBER), await assign(ADMIN, MEMBER, { text: 'My other task' })];
+    const secret = await db.seedItem(SALES, { text: 'A private log line' });
+    const theirs = await assign(ADMIN, SALES, { text: 'A task in Sales' });
+    await change(MEMBER, id, { link: [mine] });
+    for (const link of [[secret], [null], [mine, null], [mine, null, secret], [null, theirs], [mine, 7], [{ id: secret }], [[secret]], secret, null, { 0: secret }]) {
+      await refused(change(MEMBER, id, { link }));
+    }
+    for (const unlink of [[null], null, mine]) await refused(change(MEMBER, id, { unlink }));
+    await refused(change(MEMBER, id, { depends_on: [mine, null, secret] }));
+    expect((await raw(id)).depends_on).toEqual([mine]);
+    await refused(db.root('update public.items set depends_on = array[null]::text[] where id = $1', [id]));
+    // Even if such a link were ever stored, neither the table nor the history says what the line is.
+    await db.root('update public.items set depends_on = array[$2, $3] where id = $1', [id, mine, secret]);
+    expect((await row(MEMBER, id)).deps.map((d: Row) => d.text)).toEqual(['My other task']);
+    expect(JSON.stringify(await history(id))).not.toContain('private');
   });
 
   it('refuses a task that depends on itself, a loop, a log line and more than 10 links', async () => {
     const [a, b, c] = [await assign(ADMIN, MEMBER), await assign(ADMIN, MEMBER2), await assign(ADMIN, SALES)];
-    await refused(change(ADMIN, a, { depends_on: [a] }));
-    await change(ADMIN, a, { depends_on: [b] });
-    await change(ADMIN, b, { depends_on: [c] });
-    const err = await db.as(ADMIN, 'select public.update_task($1, $2::jsonb)', [c, JSON.stringify({ depends_on: [a] })]).catch((e) => e);
+    await refused(change(ADMIN, a, { link: [a] }));
+    await change(ADMIN, a, { link: [b] });
+    await change(ADMIN, b, { link: [c] });
+    const err = await db.as(ADMIN, 'select public.update_task($1, $2::jsonb)', [c, JSON.stringify({ link: [a] })]).catch((e) => e);
     expect(err.code).toBe('BTM01');
     const line = await db.seedItem(MEMBER);
-    await refused(change(ADMIN, a, { depends_on: [line] }));
+    await refused(change(ADMIN, a, { link: [line] }));
     const many = [];
     for (let i = 0; i < 11; i++) many.push(await assign(ADMIN, SALES));
-    await refused(change(ADMIN, a, { depends_on: many }));
+    await refused(change(ADMIN, a, { link: many }));
   });
 
   it('withdrawing a task unlinks it from the tasks that were waiting for it', async () => {
     const first = await assign(ADMIN, SALES, { text: 'Sign the vendor contract' });
     const id = await assign(ADMIN, MEMBER);
-    await change(ADMIN, id, { depends_on: [first] });
+    await change(ADMIN, id, { link: [first] });
     await db.as(ADMIN, 'select public.delete_item($1)', [first]);
     expect((await raw(id)).depends_on).toEqual([]);
     expect((await history(id)).at(-1)).toEqual(['depends_on', 'Sign the vendor contract', null, null, 'Ravi Menon']);
@@ -331,7 +384,7 @@ describe('the change history', () => {
 
   it('saving with nothing changed adds nothing', async () => {
     const id = await assign(ADMIN, MEMBER);
-    await change(ADMIN, id, { priority: 'P3', blocker: '', depends_on: [] });
+    await change(ADMIN, id, { priority: 'P3', blocker: '', link: [], unlink: [] });
     expect(await history(id)).toHaveLength(1);
   });
 });

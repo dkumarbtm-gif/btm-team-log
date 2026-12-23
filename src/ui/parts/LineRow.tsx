@@ -103,6 +103,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
 
 function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: string; projects: Project[]; mode: EditMode; onDone: () => void }) {
   const store = useStore();
+  const [was] = useState(() => ({ ...item })); // a copy, as it was when Edit was opened
   // Your own line: everything in the 7-day window, status and target after it. Your assigned task:
   // status only. A task you manage: its words, project and due date.
   const words = mode === 'manage' || (mode === 'own' && canEditFully(item, today));
@@ -116,7 +117,8 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
   const [target, setTarget] = useState(item.target ?? '');
   // Moving a task's due date needs a reason, kept in its history.
   const [reason, setReason] = useState('');
-  const moved = mode === 'manage' && item.target !== null && target !== item.target;
+  const newTarget = target !== (was.target ?? '');
+  const moved = mode === 'manage' && newTarget && target !== (item.target ?? '') && (item.target !== null || !!item.task?.originalEta);
   const [error, setError] = useState('');
 
   const save = async (e: Event) => {
@@ -132,7 +134,11 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
         ownProject = await projectIdFor(store, projectName, item.project, projects);
       }
       await store.updateItem(item.id,
-        mode === 'manage' ? { text, project: project || null, target: target || null, details, ...(moved ? { etaReason: reason } : {}) }
+        // Several people can manage a task: only what was changed here, so nobody else's change is undone.
+        mode === 'manage' ? {
+          ...(text !== was.text ? { text } : {}), ...(project !== (was.project ?? '') ? { project: project || null } : {}),
+          ...(newTarget ? { target: target || null } : {}), ...(details !== (was.details ?? '') ? { details } : {}), ...(moved ? { etaReason: reason } : {}),
+        }
           : mode === 'status' ? { status }
             : words ? { text, status, project: ownProject, target: target || null, details }
               : { status, target: target || null });

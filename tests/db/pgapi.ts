@@ -19,13 +19,17 @@ export type PgApi = Api & {
   setProviderToken(token: string | null): void;
   /** The scopes each sign-in asked Microsoft for. */
   signInCalls: string[][];
+  /** The person comes back to the window. */
+  wake(): void;
 };
 
-export function createPgApi(db: Db): PgApi {
+/** `deaf`: this window never hears about changes, as when Supabase leaves someone out. */
+export function createPgApi(db: Db, o: { deaf?: boolean } = {}): PgApi {
   let user: AuthUser | null = null;
   let token: string | null = null;
   const userListeners = new Set<(u: AuthUser | null, error?: string) => void>();
   const changeListeners = new Set<(t: Table) => void>();
+  const wakeListeners = new Set<() => void>();
   const signInCalls: string[][] = [];
 
   const claims = async (): Promise<Row> =>
@@ -37,7 +41,7 @@ export function createPgApi(db: Db): PgApi {
       throw new ApiError((e as { code?: string }).code ?? 'unknown', (e as Error).message);
     }
   };
-  const announce = () => setTimeout(() => TABLES.forEach((t) => [...changeListeners].forEach((l) => l(t))), 0);
+  const announce = () => o.deaf ? undefined : setTimeout(() => TABLES.forEach((t) => [...changeListeners].forEach((l) => l(t))), 0);
   const cond = (f: Filter, params: unknown[]) => {
     params.push(f.value);
     const col = `t.${ident(f.col)}`;
@@ -74,6 +78,10 @@ export function createPgApi(db: Db): PgApi {
       changeListeners.add(cb);
       return () => { changeListeners.delete(cb); };
     },
+    onWake(cb) {
+      wakeListeners.add(cb);
+      return () => { wakeListeners.delete(cb); };
+    },
     auth: {
       onUser(cb) {
         userListeners.add(cb);
@@ -94,5 +102,6 @@ export function createPgApi(db: Db): PgApi {
     },
     setProviderToken(t) { token = t; },
     signInCalls,
+    wake() { [...wakeListeners].forEach((l) => l()); },
   };
 }

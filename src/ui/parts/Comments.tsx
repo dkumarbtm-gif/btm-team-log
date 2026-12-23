@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { canComment } from '../../lib/collab';
 import { formatMoment } from '../../lib/dates';
 import { COMMENT_MAX } from '../../store/checks';
@@ -9,12 +9,20 @@ import { useSession, useStore, useWatch } from '../context';
  * The conversation under a line. Anyone who can see the line reads it; the line's owner, their team
  * leader and admins write. Nothing is emailed: new comments show in the Inbox.
  */
-export function Comments({ item, canWrite }: { item: Item; /** Whether you may write here, when the page knows (a Project Manager on a task). */ canWrite?: boolean }) {
+export function Comments({ item, canWrite, onDraft }: {
+  item: Item;
+  /** Whether you may write here, when the page knows (a Project Manager on a task). */
+  canWrite?: boolean;
+  /** Told whether something is typed but not posted. */
+  onDraft?: (has: boolean) => void;
+}) {
   const store = useStore();
   const { access, team } = useSession();
   const list = useWatch<Comment[] | null>((cb) => store.watchComments(item.id, cb), [store, item.id], null);
   const can = canWrite ?? canComment(access, team, item.owner);
   const [body, setBody] = useState('');
+  const typed = can && !!body.trim();
+  useEffect(() => { onDraft?.(typed); }, [typed]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<void>) => {

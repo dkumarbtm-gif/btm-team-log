@@ -10,7 +10,7 @@ import {
   planAssignedOwnUpdate, planItemUpdate, planManagedUpdate, scopeFor, teamOf, type Scope,
   checkLinks, checkNewTask, checkProjectDescription, checkRecipient, fillFromTracker,
 } from './checks';
-import { planTaskUpdate } from './task-checks';
+import { loops, planTaskUpdate } from './task-checks';
 import type { Comment, InAccess, InboxEntry, Item, ItemPatch, NewItem, Person, Project, Session, Store, Task, TaskChange, Unsub } from './types';
 
 const KEY = 'btm-team-log-local';
@@ -283,11 +283,11 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       to!.hasHistory = true;
       changed();
     },
-    watchTasks(doneFrom, cb) {
+    watchTasks(doneFrom, cb, also) {
       inSession();
       return watch(() => {
         const s = session();
-        if (s.status === 'in') cb(board(s.access, s.team).filter((t) => isOpen(t) || (t.doneDate ?? '') >= doneFrom));
+        if (s.status === 'in') cb(board(s.access, s.team).filter((t) => isOpen(t) || (t.doneDate ?? '') >= doneFrom || t.id === also));
       });
     },
     watchTaskPeople(cb) {
@@ -307,7 +307,10 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       const t = taskById(id);
       const next = planTaskUpdate(t, access.email, p, today(), board(access, team));
       if (Object.keys(next).length === 0) return;
-      const { text, details, status, owner, target, ...fields } = next;
+      const { text, details, status, owner, target, link = [], unlink = [], ...rest } = next;
+      // Like the database, also through tasks this person can't see.
+      if (link.length && loops(id, link, state.items)) throw new Error(MSG.taskLoop);
+      const fields: Partial<Task['task']> = { ...rest, dependsOn: [...t.task.dependsOn.filter((x) => !unlink.includes(x)), ...link] };
       const line: Partial<Item> = {};
       if (text !== undefined) line.text = text;
       if (details !== undefined) line.details = details;
@@ -316,7 +319,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
       if (owner !== undefined) {
         const to = state.people.find((x) => x.email === normEmail(owner)) ?? null;
         checkRecipient(access, team, to);
-        Object.assign(line, { owner: to!.email, project: null, assignedBy: me.email, assignedByName: me.name });
+        Object.assign(line, { owner: to!.email, project: null, date: today(), assignedBy: me.email, assignedByName: me.name });
         Object.assign(fields, { assignedAt: stamp() });
         to!.hasHistory = true;
       }
@@ -367,7 +370,7 @@ export function createDemoStore(opts: { now?: () => Date; storage?: Storage | nu
           .filter((c) => c.author !== me && c.createdAt > seen)
           .flatMap((comment) => {
             const item = state.items.find((i) => i.id === comment.itemId);
-            if (!item || !(covers(sc, item.owner) || runsTask(s.access, item)) || !(item.owner === me || mineToo(item.id))) return [];
+            if (!item || !(covers(sc, item.owner) || runsTask(s.access, item)) || !((item.owner === me && comment.createdAt > (item.task?.assignedAt ?? -Infinity)) || mineToo(item.id))) return [];
             return [{ kind: 'comment' as const, at: comment.createdAt, item, comment }];
           });
         cb([...tasks, ...talk].sort((a, b) => b.at - a.at).slice(0, 50));

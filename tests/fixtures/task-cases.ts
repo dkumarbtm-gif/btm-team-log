@@ -83,6 +83,26 @@ export function taskCases(as: As): void {
     expect(await find(MEERA, 'Prepare the joining kit')).toMatchObject({ target: '2027-01-05', task: { originalEta: '2026-11-30', etaReason: 'Office closed' } });
   });
 
+  it('taking an ETA away and setting another one still needs a reason', async () => {
+    const id = await give(RAVI, MEERA, 'Prepare the joining kit', { target: '2026-12-20' });
+    await change(PRIYA, id, { target: null, etaReason: 'On hold for now' });
+    await expect(change(PRIYA, id, { target: '2027-02-28' })).rejects.toThrow(MSG.etaReason);
+    await expect((await as(KARAN)).updateItem(id, { target: '2027-02-28' })).rejects.toThrow(MSG.etaReason);
+    await change(PRIYA, id, { target: '2027-02-28', etaReason: 'Starting again' });
+    expect(await find(MEERA, 'Prepare the joining kit')).toMatchObject({ target: '2027-02-28', task: { originalEta: '2026-12-20', etaReason: 'Starting again' } });
+  });
+
+  it('comments written before a task was given to you are not news to you', async () => {
+    const id = await give(RAVI, MEERA, 'Prepare the joining kit');
+    await (await as(RAVI)).addComment(id, 'Meera, please hurry');
+    await change(PRIYA, id, { owner: NEHA });
+    const inbox = async () => { const s = await as(NEHA); return (await seen<InboxEntry[]>((cb) => s.watchInbox(cb))).map((e) => e.kind); };
+    expect(await inbox()).toEqual(['task']);
+    await (await as(RAVI)).addComment(id, 'Neha, welcome');
+    expect(await inbox()).toEqual(['comment', 'task']);
+    expect((await find(NEHA, 'Prepare the joining kit')).date).toBe(TODAY);
+  });
+
   it('reassigning moves it to the new person’s list and Inbox, from whoever moved it', async () => {
     const id = await give(RAVI, MEERA, 'Prepare the joining kit');
     await (await as(NEHA)).markInboxSeen();
@@ -97,20 +117,35 @@ export function taskCases(as: As): void {
   it('linked tasks show their name and state, clear when completed, and cannot loop', async () => {
     const first = await give(RAVI, SUNIL, 'Sign the vendor contract');
     const id = await give(RAVI, MEERA, 'Prepare the joining kit');
-    await change(RAVI, id, { dependsOn: [first] });
+    await change(RAVI, id, { link: [first] });
     expect((await find(MEERA, 'Prepare the joining kit')).deps).toEqual([{ id: first, text: 'Sign the vendor contract', done: false, ownerName: 'Sunil Verma' }]);
-    await expect(change(RAVI, first, { dependsOn: [id] })).rejects.toThrow(MSG.taskLoop);
-    await expect(change(RAVI, first, { dependsOn: [first] })).rejects.toThrow(MSG.taskLoop);
+    await expect(change(RAVI, first, { link: [id] })).rejects.toThrow(MSG.taskLoop);
+    await expect(change(RAVI, first, { link: [first] })).rejects.toThrow(MSG.taskLoop);
     await change(SUNIL, first, { status: 'done' });
     expect((await find(MEERA, 'Prepare the joining kit')).deps[0].done).toBe(true);
-    await change(MEERA, id, { dependsOn: [] });
-    await expect(change(MEERA, id, { dependsOn: [first] })).rejects.toThrow();
+    await change(MEERA, id, { unlink: [first] });
+    expect((await find(MEERA, 'Prepare the joining kit')).deps).toEqual([]);
+    await expect(change(MEERA, id, { link: [first] })).rejects.toThrow();
+  });
+
+  it('finds a loop that runs through a task you cannot see', async () => {
+    const [mine, next, hidden] = [await give(RAVI, MEERA, 'Prepare the joining kit'), await give(RAVI, NEHA, 'Order the badges'), await give(RAVI, SUNIL, 'Sign the vendor contract')];
+    await change(RAVI, next, { link: [hidden] });
+    await change(RAVI, hidden, { link: [mine] });
+    await expect(change(PRIYA, mine, { link: [next] })).rejects.toThrow(MSG.taskLoop);
+  });
+
+  it('links added by two people both stay', async () => {
+    const [id, a, b] = [await give(RAVI, MEERA, 'Prepare the joining kit'), await give(RAVI, NEHA, 'Order the badges'), await give(RAVI, SUNIL, 'Sign the vendor contract')];
+    await change(PRIYA, id, { link: [a] });
+    await change(RAVI, id, { link: [b] });
+    expect((await find(MEERA, 'Prepare the joining kit')).task.dependsOn).toEqual([a, b]);
   });
 
   it('withdrawing: whoever manages it, while it is open; tasks waiting for it stop waiting', async () => {
     const first = await give(RAVI, NEHA, 'Order the badges');
     const id = await give(RAVI, MEERA, 'Prepare the joining kit');
-    await change(PRIYA, id, { dependsOn: [first] });
+    await change(PRIYA, id, { link: [first] });
     await expect((await as(NEHA)).withdrawTask(first)).rejects.toThrow(MSG.taskNotYours);
     await (await as(PRIYA)).withdrawTask(first);
     expect(await find(MEERA, 'Prepare the joining kit')).toMatchObject({ deps: [], task: { dependsOn: [] } });
@@ -146,6 +181,14 @@ export function taskCases(as: As): void {
     await (await as(PRIYA)).addComment(id, 'Please share the list');
     expect((await find(MEERA, 'Prepare the joining kit')).commentCount).toBe(1);
     await expect((await as(ASHA)).addComment(id, 'Directors read only')).rejects.toThrow(MSG.commentWho);
+  });
+
+  it('a Director who is also a Project Manager comments on that department’s tasks only', async () => {
+    const id = await give(RAVI, MEERA, 'Prepare the joining kit');
+    const other = await give(RAVI, SUNIL, 'Sign the vendor contract');
+    await (await as(RAVI)).updatePerson(ASHA, { manages: ['HR'] });
+    await (await as(ASHA)).addComment(id, 'Looks good');
+    await expect((await as(ASHA)).addComment(other, 'Not my department')).rejects.toThrow(MSG.commentWho);
   });
 
   it('admins choose what someone is Project Manager of', async () => {

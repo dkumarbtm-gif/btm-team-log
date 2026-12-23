@@ -3,7 +3,7 @@
 import { inWindow } from '../lib/dates';
 import { cleanText, STATUSES, textError } from '../lib/items';
 import { checkDetails, checkEtaReason, checkPriority, ETA_REASON_MAX, MSG } from './checks';
-import type { Task, TaskPatch } from './types';
+import type { Item, Task, TaskPatch } from './types';
 
 export const TASK_MAX = { latestUpdate: 500, blocker: 300, dependency: 300, waitingOn: 120, approvalFrom: 80, etaReason: ETA_REASON_MAX, links: 10 } as const;
 
@@ -15,7 +15,7 @@ const short = (v: string | null | undefined, max: number, tooLong: string): stri
 };
 
 /** Following links from `ids`, would we come back to `id`? */
-function loops(id: string, ids: string[], board: Task[]): boolean {
+export function loops(id: string, ids: string[], board: Array<Pick<Item, 'id' | 'task'>>): boolean {
   const seen = new Set<string>();
   const next = [...ids];
   while (next.length) {
@@ -23,7 +23,7 @@ function loops(id: string, ids: string[], board: Task[]): boolean {
     if (x === id) return true;
     if (seen.has(x)) continue;
     seen.add(x);
-    next.push(...(board.find((t) => t.id === x)?.task.dependsOn ?? []));
+    next.push(...(board.find((t) => t.id === x)?.task?.dependsOn ?? []));
   }
   return false;
 }
@@ -57,12 +57,14 @@ export function planTaskUpdate(t: Task, me: string, p: TaskPatch, today: string,
     if (p.approvalFrom !== null && !from) fail(MSG.approvalFrom);
     set('approvalFrom', from, f.approvalFrom);
   }
-  if (p.dependsOn !== undefined) {
-    const ids = [...new Set(p.dependsOn)];
-    if (ids.length > TASK_MAX.links) fail(MSG.taskLinks);
-    if (loops(t.id, ids, board)) fail(MSG.taskLoop);
-    if (ids.some((id) => !f.dependsOn.includes(id) && !board.some((x) => x.id === id))) fail(MSG.taskLinkWho);
-    if (ids.join('|') !== f.dependsOn.join('|')) next.dependsOn = ids;
+  const kept = f.dependsOn.filter((id) => !p.unlink?.includes(id));
+  const added = [...new Set(p.link ?? [])].filter((id) => !kept.includes(id));
+  if (kept.length < f.dependsOn.length) next.unlink = f.dependsOn.filter((id) => !kept.includes(id));
+  if (added.length) {
+    if (kept.length + added.length > TASK_MAX.links) fail(MSG.taskLinks);
+    if (loops(t.id, added, board)) fail(MSG.taskLoop);
+    if (added.some((id) => !board.some((x) => x.id === id))) fail(MSG.taskLinkWho);
+    next.link = added;
   }
 
   const managed = ['text', 'details', 'priority', 'owner', 'target'] as const;
@@ -72,7 +74,7 @@ export function planTaskUpdate(t: Task, me: string, p: TaskPatch, today: string,
     if (!t.canManage && !(t.doneDate && inWindow(t.doneDate, today))) fail(MSG.taskDoneOld);
   }
   if ('target' in next) {
-    const reason = checkEtaReason(t.target, p.etaReason);
+    const reason = checkEtaReason(t.target ?? f.originalEta, p.etaReason);
     if (reason) next.etaReason = reason;
   }
   return next;

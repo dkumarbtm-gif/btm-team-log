@@ -23,6 +23,7 @@ const seed = () => ({
     item('t3', MEERA, 'Print the badges', {}, { blocker: 'Printer is broken', dependsOn: ['t4'], waitingOn: 'IT helpdesk', resolveBy: '2026-12-22' }),
     item('t4', SUNIL, 'Order the badge printer', { target: '2027-01-05' }),
     item('t5', SUNIL, 'Send the price list', { status: 'done', doneDate: '2026-12-16' }),
+    item('t6', MEERA, 'Set up the payroll folder', { date: '2026-10-01', status: 'done', doneDate: '2026-10-02' }),
   ],
 });
 function open(who: string, hash = '#/tasks') {
@@ -192,6 +193,60 @@ describe('opening a task', () => {
     for (const w of ['P2 High', 'On Hold', 'No name cards yet']) expect(words).toContain(w);
   });
 
+  it('keeps up while it is open: others’ changes show, and what you typed stays', async () => {
+    const { store } = open(PRIYA);
+    await openTask('Print the badges');
+    const field = (name: string) => within(panel()).getByLabelText<HTMLInputElement>(name);
+    type(field('Latest update'), 'Asked the front desk');
+    pick(field('Add a task it depends on'), 't2');
+    // Meanwhile: a first ETA, another link and a new blocker, all from somewhere else.
+    await act(async () => { await store.updateTask('t3', { target: '2026-12-28', link: ['t1'], blocker: 'Paper is out' }); });
+    expect(field('ETA').value).toBe('2026-12-28');
+    expect(field('Blocker').value).toBe('Paper is out');
+    expect(field('Latest update').value).toBe('Asked the front desk');
+    type(field('ETA'), '2026-12-30');
+    type(field('Why is the ETA changing?'), 'Waiting for paper');
+    await save();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const words = row('Print the badges').textContent!;
+    for (const w of ['Asked the front desk', '28 Dec → 30 Dec', 'Update the leave policy', 'Prepare the joining kits', 'Order the badge printer', 'Paper is out']) expect(words).toContain(w);
+  });
+
+  it('completed by someone else while it is open: it says so, and can be reopened', async () => {
+    const { store } = open(PRIYA);
+    await openTask('Print the badges');
+    type(within(panel()).getByLabelText('Latest update'), 'Asked the front desk');
+    await act(async () => { await store.updateTask('t3', { status: 'done' }); });
+    expect(within(panel()).getByLabelText<HTMLSelectElement>('Status').value).toBe('done');
+    expect(within(panel()).queryByLabelText('Latest update')).toBeNull();
+    pick(within(panel()).getByLabelText('Status'), 'progress');
+    expect(within(panel()).getByLabelText<HTMLTextAreaElement>('Latest update').value).toBe('Asked the front desk');
+    await save();
+    expect(row('Print the badges').textContent).toContain('In Progress');
+    expect(row('Print the badges').textContent).toContain('Asked the front desk');
+  });
+
+  it('withdrawn or given away while it is open: it says so and stops offering changes', async () => {
+    const { store } = open(PRIYA);
+    await openTask('Print the badges');
+    await act(async () => { await store.withdrawTask('t3'); });
+    expect(within(panel()).getByText(/isn’t on your list any more/)).toBeTruthy();
+    for (const name of ['Save changes', 'Withdraw task', 'Post']) expect(within(panel()).queryByRole('button', { name })).toBeNull();
+    const ask = vi.spyOn(window, 'confirm');
+    await click(within(panel()).getByRole('button', { name: 'Close' }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens an old completed task from its link, to read or reopen, without listing it', async () => {
+    open(KARAN, '#/tasks/t6');
+    expect(panel().getAttribute('aria-label')).toBe('Set up the payroll folder');
+    expect(names()).not.toContain('Set up the payroll folder');
+    pick(within(panel()).getByLabelText('Status'), 'progress');
+    await save();
+    expect(row('Set up the payroll folder').textContent).toContain('In Progress');
+  });
+
   it('links the tasks it depends on, and refuses a loop', async () => {
     open(RAVI);
     await openTask('Order the badge printer');
@@ -266,6 +321,23 @@ describe('opening a task', () => {
     expect(panel()).toBeTruthy();
   });
 
+  it('asks before losing a comment that isn’t posted, also after saving', async () => {
+    open(PRIYA);
+    await openTask('Print the badges');
+    type(within(panel()).getByLabelText('Write a comment'), 'Try the office on floor 2');
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(ask).toHaveBeenCalledTimes(1);
+    pick(within(panel()).getByLabelText('Priority'), 'P2');
+    await save();
+    expect(row('Print the badges').textContent).toContain('P2 High');
+    expect(within(panel()).getByLabelText<HTMLTextAreaElement>('Write a comment').value).toBe('Try the office on floor 2');
+    await click(within(panel()).getByRole('button', { name: 'Post' }));
+    await act(async () => { fireEvent.keyDown(window, { key: 'Escape' }); });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a Project Manager comments on it, and the reply’s Inbox link opens the task', async () => {
     const { store } = open(PRIYA);
     await openTask('Print the badges');
@@ -304,6 +376,22 @@ describe('the same task elsewhere', () => {
     type(within(edit).getByLabelText('Why is the due date changing?'), 'Vendor delay');
     await click(within(edit).getByRole('button', { name: 'Save' }));
     expect(line('Prepare the joining kits').textContent).toContain('Thu 24 Dec');
+  });
+});
+
+describe('editing a task on the person’s page', () => {
+  it('changes only what you changed, so someone else’s wording made meanwhile stays', async () => {
+    const { store } = open(KARAN, `#/person/${encodeURIComponent(MEERA)}`);
+    const line = (text: string) => screen.getAllByText(text).map((e) => e.closest('li.line')).find(Boolean) as HTMLElement;
+    await click(within(line('Prepare the joining kits')).getByRole('button', { name: 'Edit' }));
+    await act(async () => { await store.updateTask('t1', { text: 'Prepare 20 joining kits', details: 'Bags and badges' }); });
+    const edit = screen.getByRole('textbox', { name: 'Line text' }).closest('li') as HTMLElement;
+    type(within(edit).getByLabelText('Due date'), '2026-12-24');
+    type(within(edit).getByLabelText('Why is the due date changing?'), 'Vendor delay');
+    await click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(line('Prepare 20 joining kits').textContent).toContain('Thu 24 Dec');
+    await click(within(line('Prepare 20 joining kits')).getByRole('button', { name: 'Details' }));
+    expect(line('Prepare 20 joining kits').textContent).toContain('Bags and badges');
   });
 });
 

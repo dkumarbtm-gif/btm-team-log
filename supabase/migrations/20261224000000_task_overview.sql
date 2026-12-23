@@ -1,7 +1,8 @@
 -- BTM Team Log: the Task overview. Assigned tasks get a priority, blockers, dependencies, approvals, a
 -- revised ETA and a change history, and departments get Project Managers.
 -- Applied on top of the three earlier migrations (already live). The published website keeps working until
--- the new one goes live: new function parameters have defaults and the new patch keys are optional.
+-- the new one goes live: new function parameters have defaults and the new patch keys are optional. (One
+-- thing it can't do any more is move an assigned task's due date, which now needs a reason.)
 
 -- ---- Project Managers -----------------------------------------------------------------------------
 -- The departments whose assigned tasks this person manages. They see those tasks, never the people's logs.
@@ -43,7 +44,7 @@ alter table public.items
   add column latest_update text check (char_length(latest_update) between 1 and 500),
   -- What's holding it up, and who.
   add column blocker text check (char_length(blocker) between 1 and 300),
-  add column depends_on text[] not null default '{}' check (cardinality(depends_on) <= 10),
+  add column depends_on text[] not null default '{}' check (cardinality(depends_on) <= 10 and array_position(depends_on, null) is null),
   add column dependency text check (char_length(dependency) between 1 and 300),
   -- Who has to approve it before it can go on; null when it isn't waiting for approval.
   add column approval_from text check (char_length(approval_from) between 1 and 80),
@@ -82,7 +83,7 @@ create function btm.person_name(e text) returns text language sql stable securit
   $$ select coalesce((select name from public.people where email = e), e) $$;
 create function btm.task_names(ids text[]) returns text language sql stable security definer set search_path = '' as $$
   select string_agg(i.text, '; ' order by d.n)
-  from unnest(ids) with ordinality as d(id, n) join public.items i on i.id = d.id
+  from unnest(ids) with ordinality as d(id, n) join public.items i on i.id = d.id and i.assigned_by is not null
 $$;
 revoke all on function btm.person_name(text), btm.task_names(text[]) from public, anon, authenticated;
 
@@ -142,19 +143,19 @@ create policy comments_read on public.comments for select to authenticated using
 );
 
 -- The Task overview: every assigned task you can see that isn't completed, and those completed on or after
--- p_done_from. Each comes with its person's name and department, whether you manage it, and the name and
+-- p_done_from (and the task p_also, however long ago it was completed). Each comes with its person's name and department, whether you manage it, and the name and
 -- state of the tasks it's waiting for (the only thing shown about a task you couldn't open yourself).
-create function public.task_board(p_done_from date) returns setof jsonb language sql stable security definer set search_path = '' as $$
+create function public.task_board(p_done_from date, p_also text default null) returns setof jsonb language sql stable security definer set search_path = '' as $$
   select to_jsonb(i) || jsonb_build_object(
     'owner_name', coalesce(p.name, i.owner),
     'owner_department', p.department,
     'can_manage', btm.manages(i.owner),
     'deps', coalesce((
       select jsonb_agg(jsonb_build_object('id', w.id, 'text', w.text, 'done', w.status = 'done', 'owner_name', btm.person_name(w.owner)) order by d.n)
-      from unnest(i.depends_on) with ordinality as d(id, n) join public.items w on w.id = d.id), '[]'::jsonb))
+      from unnest(i.depends_on) with ordinality as d(id, n) join public.items w on w.id = d.id and w.assigned_by is not null), '[]'::jsonb))
   from public.items i left join public.people p on p.email = i.owner
   where i.assigned_by is not null
-    and (i.status <> 'done' or i.done_date >= coalesce(p_done_from, btm.today() - 30))
+    and (i.status <> 'done' or i.done_date >= coalesce(p_done_from, btm.today() - 30) or i.id = p_also)
     and btm.can_see_line(i.owner, i.assigned_by)
 $$;
 
@@ -164,7 +165,7 @@ create function public.task_people() returns setof jsonb language sql stable sec
   from public.people p where p.active and btm.manages(p.email)
 $$;
 
--- As before; a task given to you again counts from when it was given to you.
+-- As before; a task given to you again counts from when it was given to you, and so do the comments on it.
 create or replace function public.inbox() returns setof jsonb language sql stable security invoker set search_path = '' as $$
   with me as (
     select btm.my_email() as email,
@@ -180,7 +181,7 @@ create or replace function public.inbox() returns setof jsonb language sql stabl
     select jsonb_build_object('kind', 'comment', 'at', c.created_at, 'item', to_jsonb(i), 'comment', to_jsonb(c)), c.created_at
     from public.comments c join public.items i on i.id = c.item_id, me
     where c.author <> me.email and (me.seen is null or c.created_at > me.seen)
-      and (i.owner = me.email
+      and ((i.owner = me.email and (i.assigned_at is null or c.created_at > i.assigned_at))
            or exists (select 1 from public.comments mine where mine.item_id = i.id and mine.author = me.email))
   ) x
   order by x.at desc
@@ -211,20 +212,30 @@ begin
   return new_id;
 end $$;
 
+-- The ids in a request: a list of plain text, or refused.
+create function btm.id_list(p jsonb) returns text[] language plpgsql set search_path = '' as $$
+begin
+  if jsonb_typeof(p) is distinct from 'array' then perform btm.invalid('depends_on'); end if;
+  if exists (select 1 from jsonb_array_elements(p) v where jsonb_typeof(v) <> 'string') then perform btm.invalid('depends_on'); end if;
+  return array(select v.id from jsonb_array_elements_text(p) with ordinality as v(id, k) group by v.id order by min(v.k));
+end $$;
+
 -- Changing an assigned task. The person who has it changes its status, latest update, blockers,
 -- dependencies and approvals. Whoever manages it changes those and its words, details, priority, due date
--- and person. Moving a due date needs a reason. A completed task has to be reopened first: by whoever
+-- and person. The tasks it depends on are added (link) and removed (unlink) one by one, so two people doing
+-- so at once both keep their change. Moving a due date needs a reason. A completed task has to be reopened first: by whoever
 -- manages it at any time, by the person themself within 7 days.
 create function public.update_task(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare
   o public.items;
   n public.items;
   t public.people;
+  added text[] := '{}';
   manager boolean;
 begin
   if not btm.on_team() then perform btm.deny(); end if;
   if not btm.only_keys(p_patch, array['text', 'details', 'priority', 'owner', 'target', 'eta_reason', 'status', 'latest_update',
-      'blocker', 'depends_on', 'dependency', 'approval_from', 'waiting_on', 'resolve_by']) then
+      'blocker', 'link', 'unlink', 'dependency', 'approval_from', 'waiting_on', 'resolve_by']) then
     perform btm.invalid('task');
   end if;
   select * into o from public.items where id = p_id and assigned_by is not null for update;
@@ -245,10 +256,14 @@ begin
   if p_patch ? 'waiting_on' then n.waiting_on := nullif(btrim(p_patch ->> 'waiting_on'), ''); end if;
   if p_patch ? 'resolve_by' then n.resolve_by := (p_patch ->> 'resolve_by')::date; end if;
   if p_patch ? 'approval_from' then n.approval_from := nullif(btrim(p_patch ->> 'approval_from'), ''); end if;
-  if p_patch ? 'depends_on' then
-    if jsonb_typeof(p_patch -> 'depends_on') <> 'array' then perform btm.invalid('depends_on'); end if;
-    n.depends_on := array(select d.id from jsonb_array_elements_text(p_patch -> 'depends_on') with ordinality as d(id, k)
-                          group by d.id order by min(d.k));
+  if p_patch ? 'unlink' then
+    n.depends_on := array(select d.id from unnest(n.depends_on) with ordinality as d(id, k)
+                          where not d.id = any (btm.id_list(p_patch -> 'unlink')) order by d.k);
+  end if;
+  if p_patch ? 'link' then
+    added := array(select l.id from unnest(btm.id_list(p_patch -> 'link')) with ordinality as l(id, k)
+                   where not l.id = any (n.depends_on) order by l.k);
+    n.depends_on := n.depends_on || added;
   end if;
 
   if not manager and (n.text is distinct from o.text or n.details is distinct from o.details or n.priority is distinct from o.priority
@@ -263,7 +278,7 @@ begin
 
   if n.target is distinct from o.target then
     n.eta_reason := nullif(btrim(p_patch ->> 'eta_reason'), '');
-    if o.target is not null and n.eta_reason is null then perform btm.invalid('eta_reason'); end if;
+    if (o.target is not null or o.original_eta is not null) and n.eta_reason is null then perform btm.invalid('eta_reason'); end if;
   end if;
 
   if n.owner is distinct from o.owner then
@@ -273,16 +288,19 @@ begin
     n.assigned_by := btm.my_email();
     n.assigned_by_name := btm.my_name();
     n.assigned_at := btm.now();
+    n.date := btm.today(); -- it's in their day from today
     update public.people set has_history = true where email = t.email and not has_history;
   end if;
 
-  if n.depends_on is distinct from o.depends_on then
-    -- A new link must be another task you can see; one that's already there may stay.
-    if exists (select 1 from unnest(n.depends_on) d(id) where d.id <> all (o.depends_on)
-               and not exists (select 1 from public.items w where w.id = d.id and w.assigned_by is not null
-                               and btm.can_see_line(w.owner, w.assigned_by))) then
+  if cardinality(added) > 0 then
+    -- A new link must be another task you can see.
+    if exists (select 1 from unnest(added) a(id)
+               where not exists (select 1 from public.items w where w.id = a.id and w.assigned_by is not null
+                                 and btm.can_see_line(w.owner, w.assigned_by))) then
       perform btm.invalid('depends_on');
     end if;
+    -- One at a time, so two links made at the same moment can't close a loop between them.
+    perform pg_advisory_xact_lock(hashtext('btm.task_links'));
     if exists (with recursive needs(id) as (
                  select unnest(n.depends_on)
                  union
@@ -294,7 +312,7 @@ begin
 
   if n is not distinct from o then return; end if;
   n.done_date := case when n.status <> 'done' then null when o.status <> 'done' then btm.today() else o.done_date end;
-  update public.items set text = n.text, details = n.details, priority = n.priority, owner = n.owner, project = n.project,
+  update public.items set text = n.text, details = n.details, priority = n.priority, owner = n.owner, project = n.project, date = n.date,
     assigned_by = n.assigned_by, assigned_by_name = n.assigned_by_name, assigned_at = n.assigned_at,
     target = n.target, eta_reason = n.eta_reason, status = n.status, done_date = n.done_date,
     latest_update = n.latest_update, blocker = n.blocker, depends_on = n.depends_on, dependency = n.dependency,
@@ -303,8 +321,7 @@ begin
   where id = o.id;
 end $$;
 
--- As before. When a task's due date changes here, the reason comes with it or is cleared, so an earlier
--- change's reason never stands next to a new date.
+-- As before, and moving an assigned task's due date here needs a reason too.
 create or replace function public.update_item(p_id text, p_patch jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare
   o public.items;
@@ -326,6 +343,7 @@ begin
   if p_patch ? 'details' then n.details := nullif(p_patch ->> 'details', ''); end if;
   if o.assigned_by is not null and n.target is distinct from o.target then
     n.eta_reason := nullif(btrim(p_patch ->> 'eta_reason'), '');
+    if (o.target is not null or o.original_eta is not null) and n.eta_reason is null then perform btm.invalid('eta_reason'); end if;
   end if;
   in_window := coalesce(btm.in_window(o.date) and btm.in_window(n.date), false);
   wording := n.text is distinct from o.text or n.project is distinct from o.project or n.details is distinct from o.details;

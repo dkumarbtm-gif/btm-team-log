@@ -296,7 +296,7 @@ export function planManagedUpdate(item: Item, p: ItemPatch): Partial<Item> & { e
   if (p.details !== undefined && checkDetails(p.details) !== item.details) next.details = checkDetails(p.details);
   if (p.target !== undefined && p.target !== item.target) {
     next.target = p.target;
-    const reason = checkEtaReason(item.target, p.etaReason);
+    const reason = checkEtaReason(item.target ?? item.task?.originalEta ?? null, p.etaReason);
     if (reason) next.etaReason = reason;
   }
   if ((p.status !== undefined && p.status !== item.status) || (p.date !== undefined && p.date !== item.date)) fail(MSG.denied);
@@ -330,7 +330,7 @@ export function checkDetails(d: string | null | undefined): string | null {
 
 export const ETA_REASON_MAX = 300;
 
-/** Why an ETA moves: needed whenever there was one already. */
+/** Why an ETA moves: needed whenever there is one, or was one before it was taken away. */
 export function checkEtaReason(before: string | null, reason: string | null | undefined): string | null {
   const r = (reason ?? '').trim();
   if (before !== null && !r) fail(MSG.etaReason);

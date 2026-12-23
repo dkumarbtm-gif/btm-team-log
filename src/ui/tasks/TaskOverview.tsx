@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { addDays } from '../../lib/dates';
 import { isOpen, isOverdue } from '../../lib/items';
 import { awaitsApproval, COMPLETED_DAYS, countTasks, groupByDepartment, isBlocked, sortTasks } from '../../lib/tasks';
@@ -24,7 +24,9 @@ export function TaskOverview({ id }: { id?: string }) {
   const store = useStore();
   const { access, team } = useSession();
   const today = useToday();
-  const tasks = useWatch<Task[] | null>((cb) => store.watchTasks(addDays(today, -COMPLETED_DAYS), cb), [store, today], null);
+  const doneFrom = addDays(today, -COMPLETED_DAYS);
+  // `id` too, so a link to a task completed long ago still opens it.
+  const tasks = useWatch<Task[] | null>((cb) => store.watchTasks(doneFrom, cb, id), [store, doneFrom, id], null);
   const people = useWatch<TaskPerson[]>((cb) => store.watchTaskPeople(cb), [store], []);
   const [department, setDepartment] = useState(EVERYWHERE);
   const [show, setShow] = useState<Show>('all');
@@ -40,7 +42,12 @@ export function TaskOverview({ id }: { id?: string }) {
     setLinked(undefined);
   }, [linked, tasks]);
 
-  const all = tasks ?? [];
+  // The open task as it is now; if it leaves the list, as it was last seen.
+  const now = opened && tasks?.find((t) => t.id === opened.id);
+  const lastSeen = useRef<Task | null>(null);
+  if (now) lastSeen.current = now;
+
+  const all = (tasks ?? []).filter((t) => isOpen(t) || (t.doneDate ?? '') >= doneFrom);
   const groups = groupByDepartment(all);
   // A department whose last task went away shows everything again.
   const chosen = groups.some((g) => key(g.department) === department) ? department : EVERYWHERE;
@@ -100,7 +107,8 @@ export function TaskOverview({ id }: { id?: string }) {
         }} />
       )}
       {opened && (
-        <TaskPanel key={opened.id} task={all.find((t) => t.id === opened.id) ?? opened} tasks={all} people={people} onClose={() => setOpened(null)} />
+        <TaskPanel key={opened.id} task={now ?? (lastSeen.current?.id === opened.id ? lastSeen.current : opened)} gone={!!tasks && !now}
+          tasks={all} people={people} onClose={() => setOpened(null)} />
       )}
     </>
   );
