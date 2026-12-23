@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { OWNER } from '../../lib/access';
 import { formatDay, istToday } from '../../lib/dates';
+import { sameDepartment } from '../../lib/tasks';
 import type { Person } from '../../store/types';
 import { useSession, useStore, useWatch } from '../context';
 import { href } from '../route';
@@ -43,7 +44,7 @@ export function People() {
       {!peopleOrNull ? <div style={{ marginTop: '16px' }}><LoadingCard /></div> : <div class="card grid-wrap" style={{ marginTop: '16px' }}>
         <table class="table table-people">
           <thead>
-            <tr><th>Name</th><th>Email</th><th>Department</th><th>Team leader</th><th>Admin</th><th>Director</th><th>On</th><th>Last sign-in</th><th>Invite</th><th><span class="sr-only">Actions</span></th></tr>
+            <tr><th>Name</th><th>Email</th><th>Department</th><th>Team leader</th><th>Project Manager of</th><th>Admin</th><th>Director</th><th>On</th><th>Last sign-in</th><th>Invite</th><th><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             {sorted.map((p) => {
@@ -54,6 +55,7 @@ export function People() {
                   <td class="muted nowrap">{p.email}</td>
                   <td><DepartmentCell person={p} onSave={(department) => run(() => store.updatePerson(p.email, { department }))} /></td>
                   <td><LeaderPicker person={p} people={people} onChange={(lead) => run(() => store.updatePerson(p.email, { lead }))} /></td>
+                  <td><ManagesCell person={p} people={people} departments={departments} locked={!p.lastSignInAt && !owner0} onSave={(manages) => run(() => store.updatePerson(p.email, { manages }))} /></td>
                   <td><Toggle label={`Admin: ${p.name}`} checked={p.admin || owner} disabled={owner || (!p.admin && !p.lastSignInAt && !owner0)} hint={!p.lastSignInAt && !owner && !owner0 ? notYet : undefined} onChange={(v) => run(() => store.updatePerson(p.email, { admin: v }))} /></td>
                   <td><Toggle label={`Director: ${p.name}`} checked={p.director} disabled={!p.director && !p.lastSignInAt && !owner0} hint={!p.lastSignInAt && !owner0 ? notYet : undefined} onChange={(v) => run(() => store.updatePerson(p.email, { director: v }))} /></td>
                   <td><Toggle label={`On: ${p.name}`} checked={p.active || owner} disabled={owner} onChange={(v) => run(() => store.updatePerson(p.email, { active: v }))} /></td>
@@ -78,6 +80,7 @@ export function People() {
         </table>
       </div>}
       <p class="note" style={{ marginTop: '12px' }}>
+        A Project Manager gives and manages tasks for everyone in the departments you choose, on the Task overview. They don’t see those people’s daily logs.
         Switching someone off keeps their history and stops them signing in. Send invite shows you the branded email first; it goes from your own Outlook only when you click Send.
       </p>
       {inviting && <InviteDialog person={inviting} onClose={() => setInviting(null)} />}
@@ -108,6 +111,38 @@ function DepartmentCell({ person, onSave }: { person: Person; onSave: (d: string
     <input class="field field-dept" type="text" list={DEPARTMENTS_ID} aria-label={`Department: ${person.name}`} placeholder="—" maxLength={40}
       value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)}
       onChange={(e) => { const v = (e.target as HTMLInputElement).value.trim(); if (v !== (person.department ?? '')) onSave(v || null); }} />
+  );
+}
+
+/** The departments someone is Project Manager of: they manage those people's tasks, without seeing their logs. */
+function ManagesCell({ person, people, departments, locked, onSave }: {
+  person: Person; people: Person[]; departments: string[]; locked: boolean; onSave: (d: string[]) => void;
+}) {
+  const manages = person.manages ?? [];
+  const left = departments.filter((d) => !manages.some((m) => sameDepartment(m, d)));
+  return (
+    <div class="pm-cell" role="group" aria-label={`Project Manager of: ${person.name}`}>
+      {manages.map((d) => (
+        <span class="dept-chip pm-chip" key={d}>
+          <span>{d}</span>
+          {!people.some((p) => sameDepartment(p.department, d)) && ' (nobody in it)'}
+          <button type="button" aria-label={`Stop ${person.name} being Project Manager of ${d}`} onClick={() => onSave(manages.filter((x) => x !== d))}>×</button>
+        </span>
+      ))}
+      {(left.length > 0 || manages.length === 0) && (
+        <select class="field" aria-label={`Add a department for ${person.name} to manage`} value="" disabled={locked || left.length === 0}
+          title={locked ? notYet : left.length ? undefined : 'Give people a department first'}
+          onChange={(e) => {
+            const el = e.target as HTMLSelectElement;
+            const d = el.value;
+            el.value = '';
+            if (d) onSave([...manages, d]);
+          }}>
+          <option value="">{manages.length ? 'Add…' : '—'}</option>
+          {left.map((d) => <option key={d} value={d}>{d}</option>)}
+        </select>
+      )}
+    </div>
   );
 }
 

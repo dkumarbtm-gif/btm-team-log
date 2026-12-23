@@ -71,6 +71,7 @@ export const MSG = {
   taskLoop: 'These tasks would be waiting for each other. Remove one of the links.',
   taskLinks: 'Link up to 10 tasks.',
   taskLinkWho: 'You can link only tasks you can see.',
+  chooseWho: 'Choose who it’s for.',
   priority: 'Pick a priority.',
   etaReason: 'Say why the ETA is changing.',
   approvalFrom: 'Add who needs to approve it.',

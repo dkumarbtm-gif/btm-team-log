@@ -61,7 +61,7 @@ function Shell({ route, autoTracker }: { route: Route; autoTracker: boolean }) {
   return (
     <div class="shell">
       <Nav current={route.name} />
-      <main class={`main${route.name === 'summary' || route.name === 'person' ? ' main-wide' : ''}`} key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name}>
+      <main class={`main${['summary', 'person', 'tasks'].includes(route.name) ? ' main-wide' : ''}`} key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name === 'tasks' ? `tasks-${route.id ?? ''}` : route.name}>
         {autoTracker && <TrackerAutoSync />}
         {screenFor(route)}
       </main>
@@ -81,7 +81,7 @@ function DemoBanner({ store, session }: { store: DemoStore; session: Session }) 
           <select value={viewing} onChange={(e) => store.viewAs!((e.target as HTMLSelectElement).value)}>
             {people.map((p) => (
               <option key={p.email} value={p.email}>
-                {p.name}{p.email === OWNER ? ' (owner)' : p.director ? ' (Director)' : p.admin ? ' (admin)' : ''}{p.active ? '' : ' (switched off)'}
+                {p.name}{p.email === OWNER ? ' (owner)' : p.director ? ' (Director)' : p.admin ? ' (admin)' : p.manages?.length ? ` (Project Manager, ${p.manages.join(', ')})` : ''}{p.active ? '' : ' (switched off)'}
               </option>
             ))}
           </select>

@@ -4,7 +4,9 @@ import { daysBetween, formatDay } from '../../lib/dates';
 import { canChangeStatus, canDelete, canEditFully, daysOpen, isOpen, isOverdue, textError, type Status } from '../../lib/items';
 import type { Item, Project } from '../../store/types';
 import { plural, projectLabel, useSession, useStore } from '../context';
-import { DETAILS_MAX } from '../../store/checks';
+import { DETAILS_MAX, ETA_REASON_MAX } from '../../store/checks';
+import { href } from '../route';
+import { PriorityTag } from '../tasks/PriorityTag';
 import { Comments } from './Comments';
 import { ProjectPicker, projectIdFor, projectNameOf } from './ProjectPicker';
 import { ProjectSelect } from './ProjectSelect';
@@ -51,6 +53,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
         <div class="line-text">{item.text}</div>
         <div class="line-meta">
           {assigned && <span class="tag tag-from">From {item.assignedByName}</span>}
+          {item.task && <PriorityTag priority={item.task.priority} />}
           {project && <span class="tag">{project}</span>}
           {showDate && <span>{formatDay(item.date)}</span>}
           {open && item.date < today && <span>Open {plural(daysOpen(item, today), 'day')}, since {formatDay(item.date)}</span>}
@@ -58,6 +61,7 @@ export function LineRow({ item, today, editable, projects, showDate = false }: {
           {open && item.target && (overdue
             ? <span class="line-late">Was due {formatDay(item.target)} ({plural(daysBetween(item.target, today), 'day')} late)</span>
             : <span>Due {formatDay(item.target)}</span>)}
+          {assigned && <a class="link-btn" href={href({ name: 'tasks', id: item.id })}>Open task</a>}
           {item.details && (
             <button class="link-btn" aria-expanded={reading} onClick={() => setReading(!reading)}>Details</button>
           )}
@@ -110,6 +114,9 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
   const [projectTouched, setProjectTouched] = useState(false);
   const [details, setDetails] = useState(item.details ?? '');
   const [target, setTarget] = useState(item.target ?? '');
+  // Moving a task's due date needs a reason, kept in its history.
+  const [reason, setReason] = useState('');
+  const moved = mode === 'manage' && item.target !== null && target !== item.target;
   const [error, setError] = useState('');
 
   const save = async (e: Event) => {
@@ -125,7 +132,7 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
         ownProject = await projectIdFor(store, projectName, item.project, projects);
       }
       await store.updateItem(item.id,
-        mode === 'manage' ? { text, project: project || null, target: target || null, details }
+        mode === 'manage' ? { text, project: project || null, target: target || null, details, ...(moved ? { etaReason: reason } : {}) }
           : mode === 'status' ? { status }
             : words ? { text, status, project: ownProject, target: target || null, details }
               : { status, target: target || null });
@@ -148,6 +155,10 @@ function EditLine({ item, today, projects, mode, onDone }: { item: Item; today: 
       {mode !== 'status' && status !== 'done' && (
         <input class="field" type="date" aria-label={mode === 'manage' ? 'Due date' : 'Target date'} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
+      )}
+      {moved && (
+        <input class="field" type="text" aria-label="Why is the due date changing?" placeholder="Why is the due date changing?" maxLength={ETA_REASON_MAX} value={reason}
+          onInput={(e) => setReason((e.target as HTMLInputElement).value)} style={{ flexBasis: '100%' }} />
       )}
       {words && (
         <textarea class="field add-details" aria-label="Details" rows={3} maxLength={DETAILS_MAX} placeholder="Details (optional)"

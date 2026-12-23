@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { DETAILS_MAX } from '../../store/checks';
-import type { Person, Project } from '../../store/types';
+import type { Person, Priority, Project } from '../../store/types';
 import { useStore, useToday } from '../context';
+import { PrioritySelect } from '../tasks/PriorityTag';
 import { ProjectSelect } from './ProjectSelect';
 
 /** "Assign a task" on a person's page: for admins, and for the person's team leader. */
@@ -12,6 +13,7 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
   const [text, setText] = useState('');
   const [project, setProject] = useState('');
   const [target, setTarget] = useState('');
+  const [priority, setPriority] = useState<Priority>('P3');
   const [details, setDetails] = useState('');
   const [error, setError] = useState('');
   const [sent, setSent] = useState('');
@@ -23,8 +25,9 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
     setSent('');
     setBusy(true);
     try {
-      await store.assignTask({ to: person.email, text, project: project || null, target: target || null, details: details || null });
+      await store.assignTask({ to: person.email, text, project: project || null, target: target || null, details: details || null, priority });
       setText('');
+      setPriority('P3');
       setTarget('');
       setDetails('');
       setSent(`Assigned to ${first}. It’s in their day now, marked as from you.`);
@@ -43,6 +46,7 @@ export function AssignTask({ person, projects }: { person: Person; projects: Pro
           placeholder="One short line: what should they do?" value={text}
           onInput={(e) => setText((e.target as HTMLInputElement).value)} />
         <ProjectSelect projects={projects} owner={person.email} value={project} onChange={setProject} />
+        <PrioritySelect label="Priority" value={priority} onChange={setPriority} />
         <input class="field" type="date" aria-label="Due date" min={today} value={target}
           onInput={(e) => setTarget((e.target as HTMLInputElement).value)} />
         <button class="btn btn-primary" type="submit" disabled={busy}>Assign task</button>

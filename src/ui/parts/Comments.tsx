@@ -9,11 +9,11 @@ import { useSession, useStore, useWatch } from '../context';
  * The conversation under a line. Anyone who can see the line reads it; the line's owner, their team
  * leader and admins write. Nothing is emailed: new comments show in the Inbox.
  */
-export function Comments({ item }: { item: Item }) {
+export function Comments({ item, canWrite }: { item: Item; /** Whether you may write here, when the page knows (a Project Manager on a task). */ canWrite?: boolean }) {
   const store = useStore();
   const { access, team } = useSession();
   const list = useWatch<Comment[] | null>((cb) => store.watchComments(item.id, cb), [store, item.id], null);
-  const can = canComment(access, team, item.owner);
+  const can = canWrite ?? canComment(access, team, item.owner);
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

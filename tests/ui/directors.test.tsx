@@ -60,7 +60,7 @@ describe('the side menu', () => {
     renderApp(OWNER);
     expect(groups()).toEqual(['Team', 'Me', 'Admin']);
     const team = within(screen.getByRole('group', { name: 'Team' })).getAllByRole('link').map((l) => l.textContent);
-    expect(team).toEqual(['Dashboard', 'Team today', 'Team week', 'Overdue']);
+    expect(team).toEqual(['Dashboard', 'Task overview', 'Team today', 'Team week', 'Overdue']);
   });
 
   it('leaves everyone else’s menu as it was', () => {

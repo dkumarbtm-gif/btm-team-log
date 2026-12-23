@@ -46,20 +46,22 @@ export function Inbox() {
                 // Your own line: its day on My day (the last 7 days), or My summary's history for older ones.
                 // Someone else's: their page, whose history lists it by day.
                 const recent = inWindow(e.item.date, today);
-                const link = !mine ? href({ name: 'person', email: e.item.owner })
+                // A task whose person's page you can't open (you're their Project Manager): the task itself.
+                const page = access.seesAll || team.some((p) => p.email === e.item.owner);
+                const link = !mine ? href(page ? { name: 'person', email: e.item.owner } : { name: 'tasks', id: e.item.id })
                   : recent ? href({ name: 'today', day: e.item.date }) : href({ name: 'summary' });
-                const where = !mine ? `Open ${nameOf(e.item.owner)}’s page` : recent ? 'Open My day' : 'Open My summary';
+                const where = !mine ? (page ? `Open ${nameOf(e.item.owner)}’s page` : 'Open the task') : recent ? 'Open My day' : 'Open My summary';
                 return (
                   <li class="inbox-entry" key={key(e)}>
                     <div class="inbox-what">
                       {e.kind === 'task'
                         ? <span><strong>{e.item.assignedByName}</strong> assigned you a task</span>
-                        : <span><strong>{e.comment.authorName}</strong> commented on {mine ? 'your line' : e.comment.author === e.item.owner ? 'their line' : `${nameOf(e.item.owner)}’s line`}</span>}
+                        : <span><strong>{e.comment.authorName}</strong> commented on {mine ? 'your line' : e.comment.author === e.item.owner ? 'their line' : page ? `${nameOf(e.item.owner)}’s line` : 'a task you manage'}</span>}
                       <span class="muted small">{formatMoment(e.at)}</span>
                     </div>
                     <div class="inbox-line">{e.item.text}</div>
                     {e.kind === 'comment' && <blockquote class="inbox-quote">{e.comment.body}</blockquote>}
-                    <a class="link-btn" href={link} aria-label={where}>{mine ? where : 'Open their page'}</a>
+                    <a class="link-btn" href={link} aria-label={where}>{mine || !page ? where : 'Open their page'}</a>
                   </li>
                 );
               })}

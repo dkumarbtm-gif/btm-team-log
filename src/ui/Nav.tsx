@@ -11,19 +11,24 @@ export function Nav({ current }: { current: Route['name'] }) {
   const { me, access, team } = useSession();
   const intro = useIntro();
   const inbox = useWatch<InboxEntry[]>((cb) => store.watchInbox(cb), [store], []);
+  const overview: Link = { route: { name: 'tasks' }, label: 'Task overview' };
+  const hasTeam = access.seesAll || team.length > 0;
+  const runs = !!access.manages?.length;
   const groups: Array<{ title: string; links: Link[] }> = [
     { title: 'Me', links: [
       { route: { name: 'summary' }, label: 'My summary' },
       { route: { name: 'today' }, label: 'My day' },
       { route: { name: 'week' }, label: 'My week' },
+      ...(hasTeam || runs ? [] : [overview]),
       { route: { name: 'inbox' }, label: 'Inbox', count: inbox.length },
       { route: { name: 'projects' }, label: 'My projects' },
       { route: { name: 'profile' }, label: 'My profile' },
     ] },
   ];
-  if (access.seesAll || team.length > 0) {
+  if (hasTeam) {
     const teamGroup: { title: string; links: Link[] } = { title: access.seesAll ? 'Team' : 'My team', links: [
       { route: { name: 'dashboard' }, label: 'Dashboard' },
+      overview,
       { route: { name: 'team' }, label: 'Team today' },
       { route: { name: 'team-week' }, label: 'Team week' },
       { route: { name: 'overdue' }, label: 'Overdue' },
@@ -31,10 +36,11 @@ export function Nav({ current }: { current: Route['name'] }) {
     // Directors, admins and the owner start from the team, so their Team group goes above Me.
     if (access.seesAll) groups.unshift(teamGroup); else groups.push(teamGroup);
   }
+  if (runs && !hasTeam) groups.push({ title: 'My department', links: [overview] });
   if (access.admin) {
     groups.push({ title: 'Admin', links: [{ route: { name: 'people' }, label: 'People' }] });
   }
-  const roles = [access.isOwner && 'Owner', !access.isOwner && access.admin && 'Admin', me.director && 'Director'].filter(Boolean).join(' · ');
+  const roles = [access.isOwner && 'Owner', !access.isOwner && access.admin && 'Admin', me.director && 'Director', runs && 'Project Manager'].filter(Boolean).join(' · ');
   return (
     <nav class="nav" aria-label="Main">
       <div class="brand">

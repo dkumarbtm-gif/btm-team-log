@@ -10,6 +10,7 @@ import { useSession } from './context';
 import { Dashboard } from './team/Dashboard';
 import { Overdue } from './team/Overdue';
 import { PersonPage } from './team/Person';
+import { TaskOverview } from './tasks/TaskOverview';
 import { TeamToday } from './team/TeamToday';
 import { TeamWeek } from './team/TeamWeek';
 
@@ -28,6 +29,7 @@ export function screenFor(route: Route): JSX.Element {
     case 'person': return <PersonPage email={route.email} />;
     case 'people': return <People />;
     case 'projects': return <Projects />;
+    case 'tasks': return <TaskOverview id={route.id} />;
   }
 }
 
