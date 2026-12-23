@@ -120,8 +120,8 @@ Project Managers their departments, team leaders their team, and everyone sees t
 Completed tasks stay for 30 days.
 
 - **Colours:** red is overdue, orange is blocked or waiting for approval, green is completed. The words are
-  always there too ("5 days late", what it needs, who must approve). Overdue tasks come first, then blocked
-  ones, then by priority and ETA, with completed ones last.
+  always there too ("5 days late", what it needs, who must approve). Overdue tasks come first, then the
+  rest by priority and ETA, with completed ones last.
 - **Blocked** means it isn't completed and has a blocker, a task it depends on that isn't completed, another
   deliverable it depends on, or someone it's waiting on. A linked task stops counting by itself once that
   task is completed; the rest you clear when they're sorted out.
