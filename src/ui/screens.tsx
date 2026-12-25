@@ -8,6 +8,7 @@ import { Inbox } from './my/Inbox';
 import { Profile } from './profile/Profile';
 import { useSession } from './context';
 import { Dashboard } from './team/Dashboard';
+import { DepartmentPage } from './team/DepartmentPage';
 import { Overdue } from './team/Overdue';
 import { PersonPage } from './team/Person';
 import { TaskOverview } from './tasks/TaskOverview';
@@ -23,6 +24,7 @@ export function screenFor(route: Route): JSX.Element {
     case 'inbox': return <Inbox />;
     case 'profile': return <Profile />;
     case 'dashboard': return <Dashboard />;
+    case 'department': return <DepartmentPage department={route.department} />;
     case 'team': return <TeamToday />;
     case 'team-week': return <TeamWeek />;
     case 'overdue': return <Overdue />;

@@ -192,19 +192,26 @@ and only you can have tasks older than 7 days or up to 250 characters long.
   next (tasks with a target date).
 - **My week:** your week, Monday to Sunday, with its own **Log task** box and a day picker for the days
   that can still be filled in (the last 7).
-- **Dashboard** (Directors and admins see everyone; team leaders see their team): today's numbers (on
+- **Dashboard** (Directors and admins see everyone; team leaders see their team): a round icon per
+  department that opens its summary (below), with how many things need attention; today's numbers (on
   the team, logged today, not logged yet, with overdue work), department chips to narrow it down, and a
   card per person with their department, today's state, what they've done today and this week's days
   logged. Click a card to open the person. Directors, admins and the owner also get a **Watch how it
   works** button here: it opens the intro video (about 80 seconds; an unlisted YouTube video, with captions on)
   in a pop-up. Team leaders and members don't see it.
+- **Department summary** (Directors and admins see everyone; team leaders see their team): click a
+  department's icon on the Dashboard, or the first icon in the row on a person's page. **Everyone** is one
+  summary of all departments. It lists only what needs attention, most pressing first: overdue, critical
+  (P1), held up (blocked, on hold or waiting), waiting for approval, and due in the next 3 days; from both
+  assigned tasks and log lines. Click a number to see just those (or what was done this week), a line to see
+  more, and a person to open their page.
 - **Task overview:** every assigned task you may see, one table per department (above). Under **Team** for
   Directors, admins and team leaders, **My department** for Project Managers, and **Me** for everyone else.
 - **Team today** (Directors and admins see everyone; team leaders see their team): a card per person
   with today's lines, who hasn't logged yet, and (for Directors and admins) who is switched off.
 - **Team week:** a grid of people by day. Click a row to open that person.
-- **One person:** a strip of round photos of the other people in their department whom you can see
-  (click one to jump to them), their summary board with their profile and their projects (descriptions
+- **One person:** an icon for their whole department, then round photos of the people in it whom you can
+  see (click one to jump to them), their summary board with their profile and their projects (descriptions
   and links) in a column on the right, then their **History** by month (this month open;
   each finished month folded into one line you click to open).
 - **Overdue:** every overdue line across the team, oldest first. Switched-off people are left out.
@@ -321,7 +328,7 @@ public website. (The automated tests use their own made-up sample team.)
 
 ## Tests
 
-`npm test` runs everything (432 tests): the date, line, summary, tracker, email and access rules; the
+`npm test` runs everything (453 tests): the date, line, summary, tracker, email and access rules; the
 database's reading rules and functions, loaded from `supabase/migrations/` into PGlite (Postgres running
 inside the test, no Docker or Supabase account needed); the Supabase store end to end against that
 database; the local preview store; and every screen.
@@ -354,10 +361,11 @@ Following the "lead every design with a Pinterest reference" rule, Deepak approv
   lime green and capsule shapes (rounded buttons and controls).
 
 - Dashboard: https://in.pinterest.com/pin/1125055550701425432/ (chosen by Deepak: a workforce dashboard
-  with headline counts, filter chips, person cards with status dots and lime highlights) and
+  with headline counts, filter chips, person cards with status dots and lime highlights; also the department summary's numbers and
+  cards) and
   https://in.pinterest.com/pin/991495674222979859/ (member cards with a progress bar).
 - Department strip: https://in.pinterest.com/pin/220043131792638566/ (chosen by Deepak: a person's page with
-  a row of round teammate photos, names and titles).
+  a row of round teammate photos, names and titles). Also the row of department icons.
 
 - Side panel, invite email and the sign-in page's motion: Deepak's own reference image (green ribbons with
   fine lines on cream), saved as `design-reference/deepak-ref-green-ribbons.webp`. The ribbons are our own
@@ -391,6 +399,7 @@ status labels' tinted tags, and the lime green).
 | `src/store/` | `supabase.ts` (the real data) and `api.ts` (its connection to Supabase), `demo.ts` (the local preview on this Mac), `checks.ts` (shared messages). |
 | `src/lib/intro-video.ts` | The intro video's YouTube id (`INTRO_VIDEO_ID`) and its player and watch addresses. |
 | `tools/intro-video/` | How the intro video is made (not part of the website): see its README. |
+| `src/lib/attention.ts`, `src/ui/team/DepartmentPage.tsx` | What a department's summary counts as needing attention and the words for it; and the page. |
 | `src/lib/tasks.ts`, `src/store/task-checks.ts` | What counts as blocked or waiting, the order and the words of the Task overview; and the rules for changing a task. |
 | `src/ui/` | The pages (`tasks/` is the Task overview, `summary/` is the summary board, `my/Inbox.tsx` the Inbox, `SignInPage.tsx` the sign-in page). |
 | `public/brand/`, `public/fonts/` | The BTM logo and mark, and the Outfit font with its open font licence (`Outfit-OFL.txt`). |

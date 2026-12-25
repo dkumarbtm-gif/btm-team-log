@@ -1,13 +1,16 @@
 import { useRef, useState } from 'preact/hooks';
-import { formatDay, weekDays } from '../../lib/dates';
+import { needsAttention } from '../../lib/attention';
+import { addDays, formatDay, weekDays } from '../../lib/dates';
 import { isOverdue, linesForDay } from '../../lib/items';
 import { summarize } from '../../lib/summary';
-import type { Item, Person } from '../../store/types';
+import { COMPLETED_DAYS } from '../../lib/tasks';
+import type { Item, Person, Task } from '../../store/types';
 import { useSession, useStore, useToday, useWatch } from '../context';
 import { introVideo } from '../../lib/intro-video';
 import { Avatar } from '../parts/Avatar';
 import { LoadingCard } from '../parts/LoadingCard';
 import { href } from '../route';
+import { DepartmentIcons } from './DepartmentIcons';
 import { byName } from './TeamToday';
 import { VideoDialog } from '../parts/VideoDialog';
 
@@ -17,8 +20,8 @@ type Status = 'logged' | 'not-yet' | 'overdue' | 'off';
 const STATUS_LABEL: Record<Status, string> = { logged: 'Logged today', 'not-yet': 'Not logged yet', overdue: 'Overdue work', off: 'Switched off' };
 
 /**
- * Everyone at a glance (pins 1125055550701425432 and 991495674222979859): today's numbers, department
- * chips, and a card per person with today's state and this week's progress. Directors, admins and the
+ * Everyone at a glance (pins 1125055550701425432 and 991495674222979859): an icon per department that opens
+ * its summary, today's numbers, department chips, and a card per person with today's state and this week's progress. Directors, admins and the
  * owner see everyone; a team leader sees their team.
  */
 export function Dashboard() {
@@ -30,6 +33,8 @@ export function Dashboard() {
   const people = useWatch<Person[] | null>((cb) => store.watchPeople(cb), [store, teamKey], null);
   const week = useWatch<Item[] | null>((cb) => store.watchDays({ from: days[0], to: today }, cb), [store, days[0], today, teamKey], null);
   const open = useWatch<Item[] | null>((cb) => store.watchOpen({}, cb), [store, teamKey], null);
+  const doneFrom = addDays(today, -COMPLETED_DAYS);
+  const tasks = useWatch<Task[] | null>((cb) => store.watchTasks(doneFrom, cb), [store, doneFrom, teamKey], null);
   const [dept, setDept] = useState(ALL);
   const [watching, setWatching] = useState(false);
   const watchButton = useRef<HTMLButtonElement>(null);
@@ -47,7 +52,7 @@ export function Dashboard() {
       {watching && video && <VideoDialog video={video} onClose={() => setWatching(false)} returnFocusTo={() => watchButton.current} />}
     </>
   );
-  if (!people || !week || !open) return <>{head}<LoadingCard /></>;
+  if (!people || !week || !open || !tasks) return <>{head}<LoadingCard /></>;
 
   const rows = people.map((p) => {
     const mine = week.filter((i) => i.owner === p.email);
@@ -59,6 +64,7 @@ export function Dashboard() {
     return { p, logged, overdue, status, daysLogged: s.daysLogged, doneToday: mine.filter((i) => i.doneDate === today).length };
   });
   const active = rows.filter((r) => r.p.active);
+  const attention = needsAttention(open, tasks, new Set(active.map((r) => r.p.email)), today);
   const departments = [...new Set(people.map((p) => p.department).filter((d): d is string => !!d))].sort((a, b) => a.localeCompare(b));
   const anyWithout = people.some((p) => !p.department);
   const shown = rows
@@ -74,6 +80,7 @@ export function Dashboard() {
   return (
     <>
       {head}
+      <DepartmentIcons people={people} attention={attention} />
       <div class="dash-numbers">
         {numbers.map(([label, n]) => (
           <div key={label} class="dash-number" role="group" aria-label={label}>

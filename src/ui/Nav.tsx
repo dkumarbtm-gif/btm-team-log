@@ -52,7 +52,7 @@ export function Nav({ current }: { current: Route['name'] }) {
           <div class="nav-group" key={g.title} role="group" aria-label={g.title}>
             <div class="nav-title" aria-hidden="true">{g.title}</div>
             {g.links.map((l) => (
-              <a key={l.label} class="nav-link" href={href(l.route)} aria-label={l.count ? `${l.label}, ${l.count} new` : undefined} aria-current={current === l.route.name || (current === 'person' && l.route.name === 'team') ? 'page' : undefined}>
+              <a key={l.label} class="nav-link" href={href(l.route)} aria-label={l.count ? `${l.label}, ${l.count} new` : undefined} aria-current={current === l.route.name || (current === 'person' && l.route.name === 'team') || (current === 'department' && l.route.name === 'dashboard') ? 'page' : undefined}>
                 {l.label}
                 {l.count ? <span class="nav-count" aria-hidden="true">{l.count}</span> : null}
               </a>

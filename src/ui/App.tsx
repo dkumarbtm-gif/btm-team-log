@@ -20,7 +20,7 @@ export const canSeePerson = (s: InSession, email: string) =>
 
 /** Pages someone may not open send them to their own day instead of showing an error. */
 function allowedRoute(route: Route, s: InSession): Route {
-  const teamPage = ['dashboard', 'team', 'team-week', 'overdue'].includes(route.name);
+  const teamPage = ['dashboard', 'department', 'team', 'team-week', 'overdue'].includes(route.name);
   const adminPage = route.name === 'people';
   if (teamPage && !canSeeTeam(s)) return { name: 'today' };
   if (adminPage && !s.access.admin) return { name: 'today' };
@@ -61,7 +61,7 @@ function Shell({ route, autoTracker }: { route: Route; autoTracker: boolean }) {
   return (
     <div class="shell">
       <Nav current={route.name} />
-      <main class={`main${['summary', 'person', 'tasks'].includes(route.name) ? ' main-wide' : ''}`} key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name === 'tasks' ? `tasks-${route.id ?? ''}` : route.name}>
+      <main class={`main${['summary', 'person', 'tasks', 'department'].includes(route.name) ? ' main-wide' : ''}`} key={route.name === 'person' ? `person-${route.email}` : route.name === 'today' ? `today-${route.day ?? ''}` : route.name === 'tasks' ? `tasks-${route.id ?? ''}` : route.name === 'department' ? `department-${route.department ?? ''}` : route.name}>
         {autoTracker && <TrackerAutoSync />}
         {screenFor(route)}
       </main>

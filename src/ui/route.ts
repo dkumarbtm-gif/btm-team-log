@@ -6,6 +6,8 @@ export type Route =
   | { name: 'today'; day?: string }
   /** The Task overview; `id` opens that task. */
   | { name: 'tasks'; id?: string }
+  /** A department's summary; without `department`, everyone's. */
+  | { name: 'department'; department?: string }
   | { name: 'person'; email: string };
 
 const SIMPLE = ['summary', 'today', 'week', 'inbox', 'profile', 'dashboard', 'team', 'team-week', 'overdue', 'people', 'projects', 'tasks'] as const;
@@ -16,6 +18,7 @@ export function parseRoute(hash: string, fallback: Route = { name: 'today' }): R
   if (parts[0] === 'person' && parts[1]) return { name: 'person', email: decodeURIComponent(parts[1]) };
   if (parts[0] === 'today' && /^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? '')) return { name: 'today', day: parts[1] };
   if (parts[0] === 'tasks' && parts[1]) return { name: 'tasks', id: decodeURIComponent(parts[1]) };
+  if (parts[0] === 'department') return parts[1] ? { name: 'department', department: decodeURIComponent(parts[1]) } : { name: 'department' };
   return (SIMPLE as readonly string[]).includes(parts[0]) ? { name: parts[0] as (typeof SIMPLE)[number] } : fallback;
 }
 
@@ -23,6 +26,7 @@ export function href(r: Route): string {
   if (r.name === 'person') return `#/person/${encodeURIComponent(r.email)}`;
   if (r.name === 'today' && r.day) return `#/today/${r.day}`;
   if (r.name === 'tasks' && r.id) return `#/tasks/${encodeURIComponent(r.id)}`;
+  if (r.name === 'department' && r.department) return `#/department/${encodeURIComponent(r.department)}`;
   return `#/${r.name}`;
 }
 
